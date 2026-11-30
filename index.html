@@ -1478,24 +1478,47 @@
       align-items: center;
       justify-content: center;
       border-radius: 50%;
-      background: #0f172a;
-      color: #fbbf24;
-      border: 2.5px solid #fbbf24;
-      font-weight: 900;
-      font-size: 13px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.38);
+      background: #ffffff;
+      color: #0f172a;
+      border: none;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.22);
       transition: transform 0.15s ease;
-    }
-    .hong-cluster-icon.cluster-md {
-      background: #1e293b;
       font-size: 14px;
     }
-    .hong-cluster-icon.cluster-lg {
-      background: #991b1b;
-      color: #ffffff;
-      border-color: #fde68a;
-      font-size: 14.5px;
+    .hong-cluster-icon:active { transform: scale(0.94); }
+    .hong-cluster-icon.cluster-xl { font-size: 15.5px; }
+    .marker-cluster { background: transparent !important; }
+    .marker-cluster div { background: transparent; }
+    .hong-pin {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
     }
+    .hong-pin-bubble {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 38px;
+      height: 30px;
+      padding: 0 8px;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 15px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+      white-space: nowrap;
+    }
+    .hong-pin-bubble i { color: #d97706; font-size: 11px; }
+    .hong-pin-bar { width: 16px; height: 3px; border-radius: 2px; margin-top: 3px; background: #94a3b8; }
+    .hong-pin-bar.lv-high { background: #22c55e; }
+    .hong-pin-bar.lv-mid { background: #f59e0b; }
+    .hong-pin.highlighted .hong-pin-bubble { background: #0f172a; color: #fbbf24; }
     .custom-marker {
       display: inline-flex;
       align-items: center;
@@ -7526,6 +7549,15 @@
     let mapSideDisplayLimit = 40;
 
     const NAVER_MAP_TILE_URL = 'https://map.pstatic.net/nrb/styles/basic/1793947325/{z}/{x}/{y}.png?mt=bg.ol.ts.lko';
+    const MAP_LABEL_ZOOM = 17;
+
+    function _clusterBucketLabel(n) {
+      const buckets = [100, 50, 20, 10, 5, 2];
+      for (const b of buckets) {
+        if (n >= b) return { label: b + '+', bucket: b };
+      }
+      return { label: String(n), bucket: 1 };
+    }
 
     function _formatMapMarkerName(name) {
       const s = String(name || '').trim();
@@ -7534,13 +7566,22 @@
 
     function _buildRestaurantMarkerIcon(r, isHighlighted) {
       const score = calcScore(r);
-      const customHtml = `
-        <div class="custom-marker" style="${isHighlighted ? 'background:#0f172a;color:#fbbf24;border-color:#fbbf24;transform:translate(-50%, -50%) scale(1.08);' : ''}">
-          ${_formatMapMarkerName(r.name)} ${score.toFixed(2)}
-        </div>
-      `;
+      if (isHighlighted || (map && map.getZoom() >= MAP_LABEL_ZOOM)) {
+        const customHtml = `
+          <div class="custom-marker" style="${isHighlighted ? 'background:#0f172a;color:#fbbf24;border-color:#fbbf24;transform:translate(-50%, -50%) scale(1.08);' : ''}">
+            ${_formatMapMarkerName(r.name)} ${score.toFixed(2)}
+          </div>
+        `;
+        return L.divIcon({
+          html: customHtml,
+          className: '',
+          iconSize: null,
+          iconAnchor: [0, 0]
+        });
+      }
+      const lv = score >= 4 ? 'lv-high' : (score >= 3 ? 'lv-mid' : '');
       return L.divIcon({
-        html: customHtml,
+        html: `<div class="hong-pin"><div class="hong-pin-bubble"><i class="fa-solid fa-utensils"></i>${score.toFixed(1)}</div><div class="hong-pin-bar ${lv}"></div></div>`,
         className: '',
         iconSize: null,
         iconAnchor: [0, 0]
@@ -7558,20 +7599,36 @@
         if (typeof L.markerClusterGroup === 'function') {
           markerClusterGroup = L.markerClusterGroup({
             showCoverageOnHover: false,
-            maxClusterRadius: 28,
+            zoomToBoundsOnClick: false,
             spiderfyOnMaxZoom: true,
-            disableClusteringAtZoom: 15,
+            animate: true,
+            animateAddingMarkers: false,
+            removeOutsideVisibleBounds: true,
             chunkedLoading: true,
+            disableClusteringAtZoom: 18,
+            maxClusterRadius: function(zoom) {
+              if (zoom <= 11) return 90;
+              if (zoom <= 13) return 80;
+              if (zoom === 14) return 70;
+              if (zoom === 15) return 60;
+              if (zoom === 16) return 48;
+              return 36;
+            },
             iconCreateFunction: function(cluster) {
               const cnt = cluster.getChildCount();
-              const size = cnt >= 50 ? 44 : (cnt >= 10 ? 38 : 34);
-              const cls = cnt >= 50 ? 'cluster-lg' : (cnt >= 10 ? 'cluster-md' : '');
+              const { label, bucket } = _clusterBucketLabel(cnt);
+              const sizeMap = { 1: 38, 2: 40, 5: 44, 10: 48, 20: 52, 50: 56, 100: 60 };
+              const size = sizeMap[bucket] || 40;
+              const cls = bucket >= 50 ? 'cluster-xl' : '';
               return L.divIcon({
-                html: `<div class="hong-cluster-icon ${cls}" style="width:${size}px;height:${size}px;">${cnt}</div>`,
+                html: `<div class="hong-cluster-icon ${cls}" style="width:${size}px;height:${size}px;">${label}</div>`,
                 className: '',
                 iconSize: [size, size]
               });
             }
+          });
+          markerClusterGroup.on('clusterclick', (e) => {
+            e.layer.zoomToBounds({ padding: [60, 60] });
           });
           map.addLayer(markerClusterGroup);
         } else {
@@ -7590,6 +7647,17 @@
             mapSideDisplayLimit = 40;
             renderMapSideList();
           }, 150);
+        });
+
+        let lastLabelMode = map.getZoom() >= MAP_LABEL_ZOOM;
+        map.on('zoomend', () => {
+          const nowLabel = map.getZoom() >= MAP_LABEL_ZOOM;
+          if (nowLabel === lastLabelMode) return;
+          lastLabelMode = nowLabel;
+          Object.keys(markers).forEach(idKey => {
+            const r = restaurants.find(x => String(x.id) === String(idKey));
+            if (r) markers[idKey].setIcon(_buildRestaurantMarkerIcon(r, highlightedMapId === r.id));
+          });
         });
       }
       setTimeout(() => {
@@ -7653,8 +7721,16 @@
       }
 
       if (map) {
-        const targetZoom = Math.max(map.getZoom(), 16);
+        const targetZoom = Math.max(map.getZoom(), MAP_LABEL_ZOOM);
         map.flyTo([r.lat, r.lng], targetZoom, { duration: 0.45 });
+        const mk = markers[id];
+        if (mk && markerClusterGroup && typeof markerClusterGroup.getVisibleParent === 'function') {
+          map.once('moveend', () => {
+            if (markerClusterGroup.getVisibleParent(mk) !== mk && typeof markerClusterGroup.zoomToShowLayer === 'function') {
+              markerClusterGroup.zoomToShowLayer(mk);
+            }
+          });
+        }
       }
       renderMapSideList();
 
