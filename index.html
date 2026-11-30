@@ -7566,22 +7566,10 @@
 
     function _buildRestaurantMarkerIcon(r, isHighlighted) {
       const score = calcScore(r);
-      if (isHighlighted || (map && map.getZoom() >= MAP_LABEL_ZOOM)) {
-        const customHtml = `
-          <div class="custom-marker" style="${isHighlighted ? 'background:#0f172a;color:#fbbf24;border-color:#fbbf24;transform:translate(-50%, -50%) scale(1.08);' : ''}">
-            ${_formatMapMarkerName(r.name)} ${score.toFixed(2)}
-          </div>
-        `;
-        return L.divIcon({
-          html: customHtml,
-          className: '',
-          iconSize: null,
-          iconAnchor: [0, 0]
-        });
-      }
       const lv = score >= 4 ? 'lv-high' : (score >= 3 ? 'lv-mid' : '');
+      const scoreColor = isHighlighted ? '#fde68a' : '#d97706';
       return L.divIcon({
-        html: `<div class="hong-pin"><div class="hong-pin-bubble"><i class="fa-solid fa-utensils"></i>${score.toFixed(1)}</div><div class="hong-pin-bar ${lv}"></div></div>`,
+        html: `<div class="hong-pin${isHighlighted ? ' highlighted' : ''}"><div class="hong-pin-bubble"><i class="fa-solid fa-utensils"></i><span>${_formatMapMarkerName(r.name)}</span><span style="color:${scoreColor};">${score.toFixed(2)}</span></div><div class="hong-pin-bar ${lv}"></div></div>`,
         className: '',
         iconSize: null,
         iconAnchor: [0, 0]
@@ -7647,17 +7635,6 @@
             mapSideDisplayLimit = 40;
             renderMapSideList();
           }, 150);
-        });
-
-        let lastLabelMode = map.getZoom() >= MAP_LABEL_ZOOM;
-        map.on('zoomend', () => {
-          const nowLabel = map.getZoom() >= MAP_LABEL_ZOOM;
-          if (nowLabel === lastLabelMode) return;
-          lastLabelMode = nowLabel;
-          Object.keys(markers).forEach(idKey => {
-            const r = restaurants.find(x => String(x.id) === String(idKey));
-            if (r) markers[idKey].setIcon(_buildRestaurantMarkerIcon(r, highlightedMapId === r.id));
-          });
         });
       }
       setTimeout(() => {
