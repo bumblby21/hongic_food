@@ -4905,9 +4905,13 @@
     function updateHeaderCheckinBtn() {
       const btn = document.getElementById('header-checkin-btn');
       if (!btn) return;
-      if (!loggedInUser) {
+      if (!loggedInUser || loggedInUser.role === 'admin') {
         btn.style.display = 'none';
         btn.classList.remove('done');
+        if (typeof syncHeaderHeight === 'function') {
+          syncHeaderHeight();
+          requestAnimationFrame(syncHeaderHeight);
+        }
         return;
       }
       btn.style.display = 'inline-flex';
@@ -5678,12 +5682,7 @@
         const roleTag = u.role === 'admin' ? `<span style="background:#1e293b;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px;">ADMIN</span>` : '';
         const hongBtn = `<button class="btn-admin-sm" onclick="adjustUserHongByAdmin('${u.id}', ${Number(u.hongScore || 0)})"><i class="fa-solid fa-coins" style="color:#d97706;"></i> 홍 조정</button>`;
         const actionBtns = u.role === 'admin'
-          ? `
-            <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
-              ${hongBtn}
-              <span style="font-size:11.5px; color:#94a3b8;">관리자 보호됨</span>
-            </div>
-          `
+          ? `<span style="font-size:11.5px; color:#94a3b8;">관리자 보호됨</span>`
           : `
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               ${u.hasPii ? `<button class="btn-admin-sm" onclick="unmaskUserPii('${u.id}')"><i class="fa-solid fa-eye"></i> 신상확인</button>` : ''}
@@ -5699,7 +5698,7 @@
             <td data-label="계정">
               <div>
                 <div style="font-weight:800; color:#0f172a;">${u.id}${roleTag}</div>
-                <div style="font-size:12px; color:#64748b;">${u.name} · <strong style="color:#7e22ce;">${Number(u.hongScore || 0)}홍</strong></div>
+                <div style="font-size:12px; color:#64748b;">${u.name}${u.role === 'admin' ? '' : ` · <strong style="color:#7e22ce;">${Number(u.hongScore || 0)}홍</strong>`}</div>
               </div>
             </td>
             <td data-label="가입일시" style="font-size:12px; color:#475569; white-space:nowrap;"><span>${u.createdAt || '-'}</span></td>
@@ -7498,7 +7497,12 @@
                   ${hong.isMaxTier ? '<strong style="color:#7e22ce;">최고 등급에 도달했습니다!</strong>' : `다음 등급까지 <strong style="color:#0f172a;">${hong.nextRemaining}홍</strong> 남았습니다.`}
                 </div>
               </div>
-            ` : ''}
+            ` : ((user.isAdmin || (loggedInUser && loggedInUser.role === 'admin')) ? `
+              <div class="hong-season-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:12.5px; color:#64748b; font-weight:700;"><i class="fa-solid fa-shield-halved" style="color:#475569;"></i> 관리자 계정은 홍 적립 및 리더보드 집계에서 제외됩니다.</span>
+                <button type="button" class="btn-admin-sm" onclick="openLeaderboardModal()"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> 리더보드 보기</button>
+              </div>
+            ` : '')}
 
             <div class="mypage-stats-grid">
               <div class="mypage-stat-box">

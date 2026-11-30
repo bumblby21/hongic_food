@@ -478,6 +478,10 @@ def init_db():
         elif os.environ.get(env_key):
             cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(adm_pw), adm_id))
 
+    cursor.execute("DELETE FROM user_season_scores WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
+    cursor.execute("DELETE FROM daily_checkins WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
+    cursor.execute("DELETE FROM hong_logs WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
+
     conn.commit()
 
     # Seed if restaurants table is empty
@@ -1017,10 +1021,16 @@ def _recalculate_user_review_deltas(cursor, user_id):
         )
 
 
+def _is_admin_user(cursor, user_id):
+    cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    return bool(row and row["role"] == "admin")
+
+
 def _ensure_season_rollover(cursor, target_season=None):
     """현재 시즌(YYYY-MM)에 아직 레코드가 없는 회원을 직전 시즌 75%(정수 내림)로 자동 이월."""
     cur_season = target_season or _current_season_str()
-    cursor.execute("SELECT id FROM users")
+    cursor.execute("SELECT id FROM users WHERE COALESCE(role, 'user') != 'admin'")
     all_user_ids = [r["id"] for r in cursor.fetchall()]
     if not all_user_ids:
         return cur_season
@@ -1058,6 +1068,8 @@ def _ensure_season_rollover(cursor, target_season=None):
 
 
 def _add_hong_points(cursor, user_id, delta, reason, ref_id="", season=None):
+    if _is_admin_user(cursor, user_id):
+        return
     cur_season = _ensure_season_rollover(cursor, season)
     delta_int = int(delta)
     cursor.execute("""
@@ -1085,6 +1097,7 @@ def _get_season_badge_map(cursor, season=None, ensure_rollover=True):
         FROM user_season_scores s
         JOIN users u ON s.user_id = u.id
         WHERE s.season = ? AND COALESCE(u.status, 'active') = 'active'
+          AND COALESCE(u.role, 'user') != 'admin'
         ORDER BY s.hong_score DESC, s.updated_at ASC, s.user_id ASC
     """, (cur_season,))
     rows = cursor.fetchall()
@@ -1185,6 +1198,9 @@ def get_checkin_status(user_id):
 def daily_checkin(user_id):
     conn = get_db()
     cursor = conn.cursor()
+    if _is_admin_user(cursor, user_id):
+        conn.close()
+        return False, None, "관리자 계정은 출석체크 및 홍 적립 대상이 아닙니다."
     cur_season = _ensure_season_rollover(cursor)
     today = _today_kst_str()
 
@@ -1239,6 +1255,7 @@ def get_season_leaderboard(limit=50, season=None):
         FROM user_season_scores s
         JOIN users u ON s.user_id = u.id
         WHERE s.season = ? AND COALESCE(u.status, 'active') = 'active'
+          AND COALESCE(u.role, 'user') != 'admin'
           AND s.user_id NOT IN ('strict', 'generous', 'normal')
         ORDER BY s.hong_score DESC, s.updated_at ASC, s.user_id ASC
         LIMIT ?
@@ -1921,47 +1938,51 @@ def get_user_mypage(user_id):
             "score": rest_score
         })
 
-    hong_status = _build_checkin_status(cursor, user_id)
-    cursor.execute("""
-        SELECT delta, reason, created_at
-        FROM hong_logs
-        WHERE user_id = ? AND season = ?
-        ORDER BY id DESC
-        LIMIT 10
-    """, (user_id, hong_status["season"]))
-    recent_hong_logs = [
-        {
-            "delta": int(lg["delta"]),
-            "reason": lg["reason"],
-            "createdAt": _format_kst_timestamp(lg["created_at"])
-        }
-        for lg in cursor.fetchall()
-    ]
-    hong_status["recentLogs"] = recent_hong_logs
+    is_admin = (u_row["role"] == "admin") if "role" in u_row.keys() else False
+    if is_admin:
+        hong_status = None
+    else:
+        hong_status = _build_checkin_status(cursor, user_id)
+        cursor.execute("""
+            SELECT delta, reason, created_at
+            FROM hong_logs
+            WHERE user_id = ? AND season = ?
+            ORDER BY id DESC
+            LIMIT 10
+        """, (user_id, hong_status["season"]))
+        recent_hong_logs = [
+            {
+                "delta": int(lg["delta"]),
+                "reason": lg["reason"],
+                "createdAt": _format_kst_timestamp(lg["created_at"])
+            }
+            for lg in cursor.fetchall()
+        ]
+        hong_status["recentLogs"] = recent_hong_logs
 
-    cursor.execute("""
-        SELECT season, hong_score
-        FROM user_season_scores
-        WHERE user_id = ?
-        ORDER BY season DESC
-    """, (user_id,))
-    user_seasons = [r["season"] for r in cursor.fetchall()]
-    season_badges = []
-    for s in user_seasons:
-        s_map = _get_season_badge_map(cursor, season=s, ensure_rollover=False)
-        b = s_map.get(user_id)
-        if b:
-            season_badges.append({
-                "season": s,
-                "seasonLabel": _format_season_label(s),
-                "hongScore": int(b["hongScore"]),
-                "rank": b["rank"],
-                "tierLevel": b["tierLevel"],
-                "tierName": b["tierName"],
-                "tierColor": b["tierColor"],
-                "isCurrent": (s == hong_status["season"]),
-            })
-    hong_status["seasonBadges"] = season_badges
+        cursor.execute("""
+            SELECT season, hong_score
+            FROM user_season_scores
+            WHERE user_id = ?
+            ORDER BY season DESC
+        """, (user_id,))
+        user_seasons = [r["season"] for r in cursor.fetchall()]
+        season_badges = []
+        for s in user_seasons:
+            s_map = _get_season_badge_map(cursor, season=s, ensure_rollover=False)
+            b = s_map.get(user_id)
+            if b:
+                season_badges.append({
+                    "season": s,
+                    "seasonLabel": _format_season_label(s),
+                    "hongScore": int(b["hongScore"]),
+                    "rank": b["rank"],
+                    "tierLevel": b["tierLevel"],
+                    "tierName": b["tierName"],
+                    "tierColor": b["tierColor"],
+                    "isCurrent": (s == hong_status["season"]),
+                })
+        hong_status["seasonBadges"] = season_badges
 
     conn.commit()
     conn.close()
@@ -1971,7 +1992,8 @@ def get_user_mypage(user_id):
             "id": u_row["id"],
             "name": u_row["name"],
             "standardScore": u_row["standard_score"] if "standard_score" in u_row.keys() and u_row["standard_score"] is not None else 3.0,
-            "isDemo": u_row["id"] in ("strict", "generous", "normal")
+            "isDemo": u_row["id"] in ("strict", "generous", "normal"),
+            "isAdmin": is_admin,
         },
         "stats": {
             "actualReviewCount": actual_count,
@@ -2383,11 +2405,14 @@ def admin_adjust_user_hong(admin_id, target_user_id, delta, reason="관리자 �
     clean_reason = (reason or "관리자 수동 조정").strip() or "관리자 수동 조정"
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name FROM users WHERE id = ?", (clean_uid,))
+    cursor.execute("SELECT id, name, role FROM users WHERE id = ?", (clean_uid,))
     u = cursor.fetchone()
     if not u:
         conn.close()
         return None, "대상 회원을 찾을 수 없습니다."
+    if u["role"] == "admin":
+        conn.close()
+        return None, "관리자 계정은 홍 점수를 지급하거나 조정할 수 없습니다."
 
     _add_hong_points(cursor, clean_uid, delta_int, f"관리자 조정: {clean_reason}", ref_id=f"admin_adjust:{admin_id}")
     log_admin_action(conn, admin_id, "ADJUST_HONG", clean_uid, f"{delta_int:+d}홍 / 사유: {clean_reason}")
