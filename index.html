@@ -5258,7 +5258,12 @@
       }
     }
 
-    function openAuthModal(tab = 'login') {
+    function openAuthModal(tab = 'login', pushState = true) {
+      const addEl = document.getElementById('modal-add-restaurant');
+      if (addEl) addEl.classList.remove('open');
+      if (pushState) {
+        history.pushState({ page: 'auth', tab }, '', '#auth/' + encodeURIComponent(tab));
+      }
       document.getElementById('view-ranking-list').style.display = 'none';
       document.getElementById('view-restaurant-detail').style.display = 'none';
       const _editRevEl = document.getElementById('view-edit-review');
@@ -5287,6 +5292,10 @@
       document.getElementById('auth-form-login').style.display = isLogin ? 'block' : 'none';
       document.getElementById('auth-form-register').style.display = isLogin ? 'none' : 'block';
       hideAuthError();
+      const authView = document.getElementById('view-auth');
+      if (authView && authView.style.display === 'block') {
+        history.replaceState({ page: 'auth', tab }, '', '#auth/' + encodeURIComponent(tab));
+      }
     }
 
     function showAuthError(msg) {
@@ -5550,7 +5559,8 @@
 
     function navigateToMyPage(pushState = true) {
       if (pushState) {
-        history.pushState({ page: 'mypage' }, '', '#mypage');
+        const mpTab = (typeof currentMyPageTab !== 'undefined' && currentMyPageTab) ? currentMyPageTab : 'reviews';
+        history.pushState({ page: 'mypage', tab: mpTab }, '', '#mypage/' + encodeURIComponent(mpTab));
       }
       const addEl = document.getElementById('modal-add-restaurant');
       if (addEl) addEl.classList.remove('open');
@@ -5835,10 +5845,18 @@
       renderAdminContent();
     }
 
-    function navigateToAdmin() {
+    function navigateToAdmin(pushState = true, initialTab = null) {
       if (!loggedInUser || loggedInUser.role !== 'admin') {
         alert('관리자 권한이 필요합니다.');
         return;
+      }
+      if (initialTab) {
+        currentAdminTab = initialTab;
+      }
+      const addEl = document.getElementById('modal-add-restaurant');
+      if (addEl) addEl.classList.remove('open');
+      if (pushState) {
+        history.pushState({ page: 'admin', tab: currentAdminTab }, '', '#admin/' + encodeURIComponent(currentAdminTab));
       }
       document.getElementById('view-ranking-list').style.display = 'none';
       document.getElementById('view-restaurant-detail').style.display = 'none';
@@ -5860,6 +5878,7 @@
 
     function switchAdminTab(tab) {
       currentAdminTab = tab;
+      history.replaceState({ page: 'admin', tab }, '', '#admin/' + encodeURIComponent(tab));
       renderAdminContent();
     }
 
@@ -7236,6 +7255,7 @@
 
     function switchMyPageTab(tab) {
       currentMyPageTab = tab;
+      history.replaceState({ page: 'mypage', tab }, '', '#mypage/' + encodeURIComponent(tab));
       renderMyPage();
     }
 
@@ -8075,8 +8095,11 @@
       }
     }
 
-    function navigateToMap() {
+    function navigateToMap(pushState = true) {
       lastMainView = 'map';
+      if (pushState) {
+        history.pushState({ page: 'map' }, '', '#map');
+      }
       syncHeaderHeight();
       const addEl = document.getElementById('modal-add-restaurant');
       if (addEl) addEl.classList.remove('open');
@@ -8509,7 +8532,8 @@
       currentCriteriaRating = { taste: 3.0, service: 3.0, vibe: 3.0, drinks: 3.0, value: 3.0 };
 
       if (pushState) {
-        history.pushState({ page: 'detail', id: id }, '', `#detail/${id}`);
+        const detailHash = (initialTab && initialTab !== 'overview') ? `#detail/${id}/${initialTab}` : `#detail/${id}`;
+        history.pushState({ page: 'detail', id: id, tab: initialTab }, '', detailHash);
       }
 
       document.getElementById('view-ranking-list').style.display = 'none';
@@ -8593,33 +8617,105 @@
       renderList();
     }
 
-    // Browser back/forward button support
-    window.addEventListener('popstate', (e) => {
+    function restoreRouteFromHash(state = null) {
       closeLightbox();
-      if (e.state && e.state.page === 'detail' && e.state.id) {
-        navigateToDetail(e.state.id, false);
-      } else if (e.state && e.state.page === 'reviewer' && e.state.userId) {
-        openReviewerModal(e.state.userId, e.state.fallbackName || '', false);
-      } else if (e.state && e.state.page === 'mypage') {
-        navigateToMyPage(false);
-      } else if (e.state && e.state.page === 'season-badges') {
+      const hash = window.location.hash || '';
+      const page = state && state.page ? state.page : '';
+
+      if (page === 'detail' && state.id) {
+        navigateToDetail(state.id, false, state.tab || 'overview');
+        return;
+      }
+      if (page === 'reviewer' && state.userId) {
+        openReviewerModal(state.userId, state.fallbackName || '', false);
+        return;
+      }
+      if (page === 'map') {
+        navigateToMap(false);
+        return;
+      }
+      if (page === 'add') {
+        if (loggedInUser) openAddRestaurantModal(false);
+        else openAuthModal('login', false);
+        return;
+      }
+      if (page === 'season-badges') {
         navigateToSeasonBadges(false);
-      } else {
-        const hash = window.location.hash;
-        if (hash.startsWith('#detail/')) {
-          const id = parseInt(hash.replace('#detail/', ''), 10);
-          navigateToDetail(id, false);
-        } else if (hash.startsWith('#reviewer/')) {
-          const uid = decodeURIComponent(hash.replace('#reviewer/', ''));
-          openReviewerModal(uid, '', false);
-        } else if (hash === '#mypage') {
-          navigateToMyPage(false);
-        } else if (hash === '#season-badges') {
-          navigateToSeasonBadges(false);
+        return;
+      }
+      if (page === 'mypage') {
+        if (state.tab) currentMyPageTab = state.tab;
+        navigateToMyPage(false);
+        return;
+      }
+      if (page === 'admin') {
+        if (loggedInUser && loggedInUser.role === 'admin') {
+          navigateToAdmin(false, state.tab || null);
         } else {
           navigateToList(false);
         }
+        return;
       }
+      if (page === 'auth') {
+        if (loggedInUser) navigateToList(false);
+        else openAuthModal(state.tab || 'login', false);
+        return;
+      }
+      if (page === 'list') {
+        navigateToList(false);
+        return;
+      }
+
+      if (hash.startsWith('#detail/')) {
+        const parts = hash.slice('#detail/'.length).split('/');
+        const id = parseInt(parts[0], 10);
+        const tab = parts[1] ? decodeURIComponent(parts[1]) : 'overview';
+        if (!Number.isNaN(id)) {
+          navigateToDetail(id, false, tab);
+          return;
+        }
+      } else if (hash.startsWith('#reviewer/')) {
+        const uid = decodeURIComponent(hash.slice('#reviewer/'.length));
+        if (uid) {
+          openReviewerModal(uid, '', false);
+          return;
+        }
+      } else if (hash === '#map') {
+        navigateToMap(false);
+        return;
+      } else if (hash === '#add') {
+        if (loggedInUser) openAddRestaurantModal(false);
+        else openAuthModal('login', false);
+        return;
+      } else if (hash === '#season-badges') {
+        navigateToSeasonBadges(false);
+        return;
+      } else if (hash === '#mypage' || hash.startsWith('#mypage/')) {
+        const tab = hash.startsWith('#mypage/') ? decodeURIComponent(hash.slice('#mypage/'.length)) : '';
+        if (tab) currentMyPageTab = tab;
+        navigateToMyPage(false);
+        return;
+      } else if (hash === '#admin' || hash.startsWith('#admin/')) {
+        const tab = hash.startsWith('#admin/') ? decodeURIComponent(hash.slice('#admin/'.length)) : '';
+        if (loggedInUser && loggedInUser.role === 'admin') {
+          navigateToAdmin(false, tab || null);
+        } else {
+          navigateToList(false);
+        }
+        return;
+      } else if (hash === '#auth' || hash.startsWith('#auth/')) {
+        const tab = hash.startsWith('#auth/') ? decodeURIComponent(hash.slice('#auth/'.length)) : 'login';
+        if (loggedInUser) navigateToList(false);
+        else openAuthModal(tab || 'login', false);
+        return;
+      }
+
+      navigateToList(false);
+    }
+
+    // Browser back/forward button support
+    window.addEventListener('popstate', (e) => {
+      restoreRouteFromHash(e.state);
     });
 
     function renderDetailPage(r) {
@@ -9250,6 +9346,12 @@
 
     function switchDetailTab(tabName) {
       currentDetailTab = tabName;
+      if (currentDetailRestaurantId) {
+        const detailHash = tabName === 'overview'
+          ? `#detail/${currentDetailRestaurantId}`
+          : `#detail/${currentDetailRestaurantId}/${tabName}`;
+        history.replaceState({ page: 'detail', id: currentDetailRestaurantId, tab: tabName }, '', detailHash);
+      }
       const tabs = ['overview', 'menu', 'photos', 'reviews', 'map'];
       document.querySelectorAll('.tabelog-subnav-tab').forEach((btn, idx) => {
         if (tabs[idx] === tabName) {
@@ -9639,11 +9741,14 @@
       });
     }
 
-    function openAddRestaurantModal() {
+    function openAddRestaurantModal(pushState = true) {
       if (!loggedInUser) {
         alert('맛집을 등록하려면 로그인이 필요합니다.');
         openAuthModal('login');
         return;
+      }
+      if (pushState) {
+        history.pushState({ page: 'add' }, '', '#add');
       }
       syncHeaderHeight();
       isPlaceSelectedForReview = false;
@@ -9905,6 +10010,9 @@
       syncBodyScrollLock();
       clearModalMarkers();
       setMobileNavActive('home');
+      if (window.location.hash === '#add') {
+        history.replaceState({ page: 'list' }, '', window.location.pathname);
+      }
     }
 
     function resetSelectedPlaceForBrowse() {
@@ -10406,18 +10514,8 @@
     // Initial check for URL hash on load
     window.addEventListener('DOMContentLoaded', async () => {
       await loadDataFromAPI();
-
-      const hash = window.location.hash;
-      if (hash.startsWith('#detail/')) {
-        const id = parseInt(hash.replace('#detail/', ''), 10);
-        navigateToDetail(id, false);
-      } else {
-        renderList();
-      }
+      restoreRouteFromHash(history.state);
     });
-
-    // Initial render
-    loadDataFromAPI().then(() => renderList());
 
     function toggleMobileBanner() {
       const bar = document.getElementById('banner-bar');
