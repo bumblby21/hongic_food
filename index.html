@@ -1525,9 +1525,27 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
+      overscroll-behavior: none;
+      touch-action: none;
     }
     .modal-overlay.open {
       display: flex;
+    }
+    .modal-overlay .modal-box {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    html.modal-scroll-locked,
+    body.modal-scroll-locked {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+    }
+    body.modal-scroll-locked {
+      position: fixed;
+      left: 0;
+      right: 0;
+      width: 100%;
     }
     .modal-box.split-layout {
       background: #ffffff;
@@ -1820,6 +1838,134 @@
     .btn-open-add-place:hover {
       background: #92400e;
       border-color: #92400e;
+    }
+
+    /* Hong Season Badge & Header Action Buttons */
+    .hong-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.35;
+      white-space: nowrap;
+      vertical-align: middle;
+      letter-spacing: -0.2px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+    .hong-badge.yellow {
+      background: #facc15;
+      color: #422006;
+      border: 1px solid #eab308;
+    }
+    .hong-badge.green {
+      background: #22c55e;
+      color: #ffffff;
+      border: 1px solid #16a34a;
+    }
+    .hong-badge.blue {
+      background: #2563eb;
+      color: #ffffff;
+      border: 1px solid #1d4ed8;
+    }
+    .hong-badge.orange {
+      background: #f97316;
+      color: #ffffff;
+      border: 1px solid #ea580c;
+    }
+    .hong-badge.purple {
+      background: #9333ea;
+      color: #ffffff;
+      border: 1px solid #7e22ce;
+    }
+    .btn-header-checkin {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      padding: 7px 11px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-header-checkin:hover {
+      background: #fde68a;
+    }
+    .btn-header-checkin.done {
+      background: #ecfdf5;
+      color: #15803d;
+      border-color: #86efac;
+    }
+    .btn-header-checkin.done:hover {
+      background: #dcfce7;
+    }
+    .btn-header-leaderboard {
+      background: #312e81;
+      color: #fef08a;
+      border: 1px solid #4338ca;
+      padding: 7px 11px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-header-leaderboard:hover {
+      background: #3730a3;
+    }
+    .hong-season-card {
+      margin-top: 16px;
+      margin-bottom: 22px;
+      padding: 16px 18px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .hong-log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 12.5px;
+    }
+    .hong-log-item:last-child {
+      border-bottom: none;
+    }
+    .checkin-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .checkin-cal-day {
+      text-align: center;
+      padding: 6px 0;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f8fafc;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+    }
+    .checkin-cal-day.checked {
+      background: #22c55e;
+      color: #ffffff;
+      border-color: #16a34a;
+    }
+    .checkin-cal-day.today {
+      box-shadow: 0 0 0 2px #f59e0b;
     }
 
     /* Auth & MyPage Controls in Header */
@@ -2486,8 +2632,153 @@
         width: 68px;
         height: 58px;
       }
+      #view-admin {
+        padding-bottom: 84px;
+      }
       .admin-summary-grid {
         grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      #view-admin .admin-summary-grid .admin-stat-box:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+      #view-admin .admin-stat-box {
+        padding: 12px;
+      }
+      #view-admin .admin-stat-val {
+        font-size: 20px;
+      }
+      #view-admin .mypage-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+        padding-bottom: 6px;
+        scrollbar-width: none;
+      }
+      #view-admin .mypage-tabs::-webkit-scrollbar {
+        display: none;
+      }
+      #view-admin .mypage-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: 8px 12px;
+        font-size: 12.5px;
+      }
+      #view-admin .admin-filter-bar {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 10px !important;
+      }
+      #view-admin .admin-filter-bar > input,
+      #view-admin .admin-filter-bar > select {
+        width: 100%;
+        max-width: none !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
+        padding: 8px 10px !important;
+        font-size: 13px !important;
+      }
+      #view-admin .admin-filter-bar .admin-date-range {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+      }
+      #view-admin .admin-filter-bar .admin-date-range input[type="date"] {
+        flex: 1;
+        min-width: 0;
+        font-size: 12.5px !important;
+        padding: 7px 6px !important;
+      }
+      #view-admin .admin-filter-bar .admin-filter-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+      #view-admin .admin-card {
+        padding: 4px 0;
+        background: transparent;
+        border: none;
+        overflow-x: visible;
+      }
+      #view-admin .admin-table,
+      #view-admin .admin-table tbody {
+        display: block;
+        width: 100%;
+      }
+      #view-admin .admin-table thead {
+        display: none;
+      }
+      #view-admin .admin-table tbody tr {
+        display: block;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 10px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      }
+      #view-admin .admin-table tbody tr.admin-empty-row {
+        text-align: center;
+        padding: 24px 12px;
+      }
+      #view-admin .admin-table tbody tr.admin-empty-row td {
+        display: block;
+        border: none;
+        padding: 0;
+      }
+      #view-admin .admin-table tbody tr.admin-empty-row td::before {
+        display: none;
+      }
+      #view-admin .admin-table tbody td {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 7px 0;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 12.5px;
+        max-width: none !important;
+        white-space: normal !important;
+        word-break: break-word;
+      }
+      #view-admin .admin-table tbody td:last-child {
+        border-bottom: none;
+        padding-bottom: 2px;
+      }
+      #view-admin .admin-table tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 74px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #64748b;
+        padding-top: 2px;
+      }
+      #view-admin .admin-table tbody td > * {
+        min-width: 0;
+        flex: 1;
+      }
+      #view-admin .admin-table tbody td[data-label="관리"],
+      #view-admin .admin-table tbody td[data-label="조치"],
+      #view-admin .admin-table tbody td[data-label="처리"] {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding-top: 10px;
+      }
+      #view-admin .admin-table tbody td[data-label="관리"]::before,
+      #view-admin .admin-table tbody td[data-label="조치"]::before,
+      #view-admin .admin-table tbody td[data-label="처리"]::before {
+        flex: none;
+        padding-top: 0;
+      }
+      #view-admin .btn-admin-sm {
+        padding: 7px 11px;
+        font-size: 12px;
       }
       .admin-card {
         padding: 12px;
@@ -2801,6 +3092,8 @@
         font-size: 24px;
       }
       .btn-header-mypage,
+      .btn-header-checkin,
+      .btn-header-leaderboard,
       .btn-header-auth,
       .btn-header-admin,
       .btn-add-restaurant {
@@ -3578,6 +3871,10 @@
           </button>
         </div>
 
+        <button type="button" id="header-checkin-btn" class="btn-header-checkin" style="display:none;" onclick="openCheckinModal()" title="매일 자정 초기화 · +1홍 적립">
+          <i class="fa-solid fa-calendar-check"></i> 출석체크
+        </button>
+
         <button class="btn-open-add-place" onclick="openAddRestaurantModal()">
           <i class="fa-solid fa-plus"></i> 맛집 추가
         </button>
@@ -3644,9 +3941,6 @@
     <!-- PAGE VIEW 2: Dedicated Full Restaurant Detail Page Screen -->
     <div id="view-restaurant-detail">
       <div class="nav-back-row">
-        <button type="button" class="btn-back-nav" onclick="navigateBack()">
-          <i class="fa-solid fa-arrow-left"></i> 뒤로가기
-        </button>
         <div class="detail-breadcrumb" id="detail-breadcrumb"></div>
       </div>
 
@@ -3660,24 +3954,20 @@
 
     <!-- PAGE VIEW 3: My Page (내 미식 성향 및 리뷰/북마크 관리) -->
     <div id="view-mypage">
-      <div class="nav-back-row">
-        <button type="button" class="btn-back-nav" onclick="navigateBack()">
-          <i class="fa-solid fa-arrow-left"></i> 뒤로가기
-        </button>
-        <div class="detail-breadcrumb">홈 &gt; <strong>마이페이지</strong></div>
-      </div>
       <div id="mypage-content">
         <!-- Rendered by renderMyPage() -->
       </div>
     </div>
 
+    <!-- PAGE VIEW 3-B: Season Badges Collection -->
+    <div id="view-season-badges" style="display:none;">
+      <div id="season-badges-content"></div>
+    </div>
+
     <!-- PAGE VIEW 4: Login / Register (전용 로그인 / 회원가입 페이지) -->
     <div id="view-auth">
       <div class="nav-back-row">
-        <button type="button" class="btn-back-nav" onclick="navigateBack()">
-          <i class="fa-solid fa-arrow-left"></i> 뒤로가기
-        </button>
-        <div class="detail-breadcrumb">홈 &gt; <strong>로그인 / 회원가입</strong></div>
+        <div class="detail-breadcrumb"><a href="javascript:void(0)" onclick="navigateToList()" style="color:inherit; text-decoration:none;">홈</a> &gt; <strong>로그인 / 회원가입</strong></div>
       </div>
 
       <div class="auth-page-card">
@@ -3761,10 +4051,7 @@
     <!-- PAGE VIEW 5: Admin Page (관리자 전용 회원 관리 / 제재 / 보안 감사 로그) -->
     <div id="view-admin">
       <div class="nav-back-row">
-        <button type="button" class="btn-back-nav" onclick="navigateBack()">
-          <i class="fa-solid fa-arrow-left"></i> 뒤로가기
-        </button>
-        <div class="detail-breadcrumb">홈 &gt; <strong style="color:#991b1b;">관리자 보안·제재 센터</strong></div>
+        <div class="detail-breadcrumb"><a href="javascript:void(0)" onclick="navigateToList()" style="color:inherit; text-decoration:none;">홈</a> &gt; <strong style="color:#991b1b;">관리자 보안·제재 센터</strong></div>
       </div>
       <div id="admin-content">
         <!-- Rendered by renderAdminPage() -->
@@ -3774,10 +4061,7 @@
     <!-- PAGE VIEW 6: Reviewer Public Profile & All Reviews -->
     <div id="view-reviewer-profile" style="display:none;">
       <div class="nav-back-row">
-        <button type="button" class="btn-back-nav" onclick="navigateBackFromReviewer()">
-          <i class="fa-solid fa-arrow-left"></i> 뒤로가기
-        </button>
-        <div class="detail-breadcrumb" id="reviewer-profile-breadcrumb">홈 &gt; <strong>작성자 리뷰</strong></div>
+        <div class="detail-breadcrumb" id="reviewer-profile-breadcrumb"><a href="javascript:void(0)" onclick="navigateToList()" style="color:inherit; text-decoration:none;">홈</a> &gt; <strong>작성자 리뷰</strong></div>
       </div>
       <div id="reviewer-profile-content"></div>
     </div>
@@ -3860,6 +4144,90 @@
     </div>
   </div>
 
+
+  <!-- Modal: Daily Check-in (+1홍) -->
+  <div class="modal-overlay" id="modal-checkin" onclick="if(event.target===this) closeCheckinModal()">
+    <div class="modal-box" style="max-width:440px; width:92%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:88vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-size:17px; font-weight:900; color:#0f172a;">
+          <i class="fa-solid fa-calendar-check" style="color:#d97706;"></i> 일일 출석체크
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeCheckinModal()">&times;</button>
+      </div>
+      <div id="checkin-modal-body">
+        <div style="padding:30px; text-align:center; color:#64748b;">출석 정보를 불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Season Hong Leaderboard -->
+  <div class="modal-overlay" id="modal-leaderboard" onclick="if(event.target===this) closeLeaderboardModal()">
+    <div class="modal-box" style="max-width:560px; width:94%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:88vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div style="font-size:17px; font-weight:900; color:#0f172a;">
+          <i class="fa-solid fa-trophy" style="color:#eab308;"></i> 시즌 홍 리더보드
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeLeaderboardModal()">&times;</button>
+      </div>
+      <div id="leaderboard-modal-body">
+        <div style="padding:30px; text-align:center; color:#64748b;">리더보드를 불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Hong Rules & Recent Logs -->
+  <div class="modal-overlay" id="modal-hong-info" onclick="if(event.target===this) closeHongInfoModal()">
+    <div class="modal-box" style="max-width:480px; width:94%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:86vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-size:17px; font-weight:900; color:#0f172a;">
+          <i class="fa-solid fa-clock-rotate-left" style="color:#475569;"></i> 홍 내역 · 안내
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeHongInfoModal()">&times;</button>
+      </div>
+      <div id="hong-info-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Admin Edit Restaurant -->
+  <div class="modal-overlay" id="modal-admin-edit-restaurant" onclick="if(event.target===this) closeAdminEditRestaurantModal()">
+    <div class="modal-box" style="max-width:460px; width:94%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:88vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-size:17px; font-weight:900; color:#0f172a;">
+          <i class="fa-solid fa-pen-to-square" style="color:#d97706;"></i> 식당 정보 수정
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeAdminEditRestaurantModal()">&times;</button>
+      </div>
+      <input type="hidden" id="admin-edit-rest-id">
+      <div class="form-group">
+        <label class="form-label">식당 이름 *</label>
+        <input type="text" id="admin-edit-rest-name" class="form-control" placeholder="식당 이름">
+      </div>
+      <div class="form-group">
+        <label class="form-label">지역</label>
+        <input type="text" id="admin-edit-rest-area" class="form-control" placeholder="예: 홍대/연남">
+      </div>
+      <div class="form-group">
+        <label class="form-label">카테고리</label>
+        <input type="text" id="admin-edit-rest-category" class="form-control" placeholder="예: 한식 · 국밥">
+      </div>
+      <div class="form-group">
+        <label class="form-label">주소</label>
+        <input type="text" id="admin-edit-rest-address" class="form-control" placeholder="도로명/지번 주소">
+      </div>
+      <div class="form-group">
+        <label class="form-label">전화번호</label>
+        <input type="text" id="admin-edit-rest-phone" class="form-control" placeholder="예: 02-123-4567">
+      </div>
+      <div class="form-group">
+        <label class="form-label">영업시간</label>
+        <input type="text" id="admin-edit-rest-hours" class="form-control" placeholder="예: 11:30 ~ 21:30">
+      </div>
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button type="button" class="btn-back-nav" style="flex:1; justify-content:center;" onclick="closeAdminEditRestaurantModal()">취소</button>
+        <button type="button" class="btn-auth-primary" style="flex:2;" onclick="submitAdminEditRestaurant()">저장하기</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Photo Lightbox Viewer -->
   <div class="lightbox-overlay" id="modal-lightbox" onclick="if(event.target===this) closeLightbox()">
@@ -4504,6 +4872,348 @@
       }
     }
 
+    function renderHongBadge(badge) {
+      if (!badge || !badge.tierName) return '';
+      const colorCls = ['yellow', 'green', 'blue', 'orange', 'purple'].includes(badge.tierColor) ? badge.tierColor : 'yellow';
+      const rankText = badge.rank ? ` #${badge.rank}` : '';
+      return `<span class="hong-badge ${colorCls}">${badge.tierName}${rankText}</span>`;
+    }
+
+    function updateHeaderCheckinBtn() {
+      const btn = document.getElementById('header-checkin-btn');
+      if (!btn) return;
+      if (!loggedInUser) {
+        btn.style.display = 'none';
+        btn.classList.remove('done');
+        return;
+      }
+      btn.style.display = 'inline-flex';
+      if (loggedInUser.checkedInToday) {
+        btn.classList.add('done');
+        btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> 출석완료';
+      } else {
+        btn.classList.remove('done');
+        btn.innerHTML = '<i class="fa-solid fa-calendar-check"></i> 출석체크';
+      }
+      if (typeof syncHeaderHeight === 'function') {
+        syncHeaderHeight();
+        requestAnimationFrame(syncHeaderHeight);
+      }
+    }
+
+    function closeCheckinModal() {
+      const m = document.getElementById('modal-checkin');
+      if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    function renderCheckinModalContent(data) {
+      const body = document.getElementById('checkin-modal-body');
+      if (!body || !data) return;
+      const badgeHtml = renderHongBadge(data);
+      const checkedSet = new Set(data.monthDates || []);
+      const parts = (data.season || '').split('-');
+      const year = parseInt(parts[0], 10) || new Date().getFullYear();
+      const month = parseInt(parts[1], 10) || (new Date().getMonth() + 1);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      let calHtml = '';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isChecked = checkedSet.has(ds);
+        const isToday = ds === data.today;
+        calHtml += `<div class="checkin-cal-day ${isChecked ? 'checked' : ''} ${isToday ? 'today' : ''}" title="${ds}">${d}</div>`;
+      }
+
+      const actionSection = data.checkedInToday
+        ? ''
+        : `<div style="margin-bottom:14px;"><button type="button" id="btn-do-checkin" onclick="submitDailyCheckin()" style="width:100%; padding:12px; border:none; border-radius:10px; background:#d97706; color:#ffffff; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 3px 10px rgba(217,119,6,0.28);"><i class="fa-solid fa-hand-pointer"></i> 오늘 출석하고 +1홍 받기</button></div>`;
+
+      const modalBadgeHtml = badgeHtml.replace('class="hong-badge ', 'style="font-size:13px; padding:4px 12px;" class="hong-badge ');
+
+      body.innerHTML = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:14px;">
+          <div style="font-size:12px; font-weight:800; color:#475569; margin-bottom:8px;">${data.seasonLabel}</div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            ${modalBadgeHtml}
+            <span style="font-size:17px; font-weight:900; line-height:1; color:#0f172a;">${data.hongScore}홍</span>
+          </div>
+        </div>
+        ${actionSection}
+        <div style="margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; font-weight:800; color:#334155;">
+            <span>이번 달 출석 현황 (${data.monthCheckinCount}일)</span>
+            <span style="font-size:11px; color:#64748b; font-weight:600;">오늘: ${data.today}</span>
+          </div>
+          <div class="checkin-cal-grid">${calHtml}</div>
+        </div>
+        <div style="font-size:11.5px; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; line-height:1.5;">
+          • <b>일일 출석체크</b>: 매일 밤 12시(자정) 초기화
+        </div>
+      `;
+    }
+
+    async function openCheckinModal() {
+      if (!loggedInUser) {
+        alert('출석체크를 하려면 로그인이 필요합니다.');
+        openAuthModal('login');
+        return;
+      }
+      const modal = document.getElementById('modal-checkin');
+      const body = document.getElementById('checkin-modal-body');
+      if (!modal || !body) return;
+      modal.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+      body.innerHTML = '<div style="padding:30px; text-align:center; color:#64748b;"><i class="fa-solid fa-spinner fa-spin"></i> 출석 정보를 불러오는 중...</div>';
+      try {
+        const res = await fetch('/api/hong/status');
+        const json = await res.json();
+        if (!json.success) {
+          body.innerHTML = `<div style="padding:24px; text-align:center; color:#dc2626;">${json.error || '출석 정보를 불러오지 못했습니다.'}</div>`;
+          return;
+        }
+        renderCheckinModalContent(json.data);
+      } catch (e) {
+        body.innerHTML = '<div style="padding:24px; text-align:center; color:#dc2626;">서버 통신 오류가 발생했습니다.</div>';
+      }
+    }
+
+    async function submitDailyCheckin() {
+      const btn = document.getElementById('btn-do-checkin');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 출석 처리 중...';
+      }
+      try {
+        const res = await fetch('/api/hong/checkin', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          alert(json.error || '출석체크에 실패했습니다.');
+          if (json.data) renderCheckinModalContent(json.data);
+          return;
+        }
+        if (loggedInUser && json.data) {
+          loggedInUser.checkedInToday = true;
+          loggedInUser.hongScore = json.data.hongScore;
+          loggedInUser.seasonRank = json.data.rank;
+          loggedInUser.tierName = json.data.tierName;
+          loggedInUser.tierColor = json.data.tierColor;
+        }
+        updateHeaderCheckinBtn();
+        renderCheckinModalContent(json.data);
+        if (json.data && json.data.leveledUp && typeof confetti === 'function') {
+          confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+        }
+        if (document.getElementById('view-mypage').style.display === 'block') {
+          renderMyPage();
+        }
+      } catch (e) {
+        alert('출석체크 요청 중 오류가 발생했습니다.');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-hand-pointer"></i> 오늘 출석하고 +1홍 받기';
+        }
+      }
+    }
+
+    let cachedMyPageHong = null;
+
+    function closeHongInfoModal() {
+      const m = document.getElementById('modal-hong-info');
+      if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    function openHongInfoModal() {
+      const modal = document.getElementById('modal-hong-info');
+      const body = document.getElementById('hong-info-modal-body');
+      if (!modal || !body) return;
+      const h = cachedMyPageHong;
+      const logsHtml = (!h || !h.recentLogs || h.recentLogs.length === 0)
+        ? '<div style="font-size:12.5px; color:#94a3b8; padding:16px 0; text-align:center;">이번 시즌 홍 변동 내역이 아직 없습니다.</div>'
+        : h.recentLogs.map(lg => `
+            <div class="hong-log-item">
+              <span style="color:#334155;">${lg.reason} <span style="font-size:11px; color:#94a3b8; margin-left:4px;">${lg.createdAt}</span></span>
+              <strong style="color:${lg.delta >= 0 ? '#7e22ce' : '#dc2626'};">${lg.delta >= 0 ? '+' : ''}${lg.delta}홍</strong>
+            </div>
+          `).join('');
+      const carryNote = (h && h.carryoverScore > 0) ? ` (이번 시즌 이월: ${h.carryoverScore}홍)` : '';
+      body.innerHTML = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+          <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">홍 적립 · 시즌 안내</div>
+          <div style="font-size:12px; color:#475569; line-height:1.65;">
+            • 일일 출석체크: 매일 밤 12시(자정) 초기화, 하루 1회 <b>+1홍</b><br>
+            • 리뷰 등록: 1건당 <b>+5홍</b> (같은 가게는 7일에 1회만 가능)<br>
+            • 매월 1일 전월 홍의 <b>75%</b>만 이월됩니다.${carryNote}
+          </div>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">최근 홍 변동 내역</div>
+          ${logsHtml}
+        </div>
+      `;
+      modal.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    function navigateToSeasonBadges(pushState = true) {
+      if (pushState) {
+        history.pushState({ page: 'season-badges' }, '', '#season-badges');
+      }
+      const addEl = document.getElementById('modal-add-restaurant');
+      if (addEl) addEl.classList.remove('open');
+      isMapOpen = false;
+      document.getElementById('view-ranking-list').style.display = 'none';
+      document.getElementById('view-restaurant-detail').style.display = 'none';
+      const _editRevEl = document.getElementById('view-edit-review');
+      if (_editRevEl) _editRevEl.style.display = 'none';
+      document.getElementById('view-mypage').style.display = 'none';
+      document.getElementById('view-auth').style.display = 'none';
+      document.getElementById('view-admin').style.display = 'none';
+      const _revEl = document.getElementById('view-reviewer-profile');
+      if (_revEl) _revEl.style.display = 'none';
+      const mapEl = document.getElementById('view-map-explore');
+      if (mapEl) mapEl.style.display = 'none';
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+      const sbView = document.getElementById('view-season-badges');
+      if (sbView) sbView.style.display = 'block';
+      setMobileNavActive('mypage');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderSeasonBadgesPage();
+    }
+
+    async function renderSeasonBadgesPage() {
+      const container = document.getElementById('season-badges-content');
+      if (!container) return;
+      if (!loggedInUser) {
+        container.innerHTML = `
+          <div style="padding:48px 20px; text-align:center; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px;">
+            <i class="fa-solid fa-user-lock" style="font-size:36px; color:#94a3b8; margin-bottom:12px;"></i>
+            <div style="font-size:17px; font-weight:900; color:#0f172a; margin-bottom:6px;">로그인이 필요합니다</div>
+            <p style="font-size:13px; color:#64748b; margin-bottom:18px;">로그인하시면 시즌별로 획득한 뱃지를 확인할 수 있습니다.</p>
+            <button type="button" class="btn-auth-primary" style="max-width:220px; margin:0 auto;" onclick="openAuthModal('login')">로그인 / 회원가입</button>
+          </div>
+        `;
+        return;
+      }
+      if (!cachedMyPageHong) {
+        container.innerHTML = `<div style="padding:50px; text-align:center; color:#64748b;"><i class="fa-solid fa-spinner fa-spin"></i> 시즌 뱃지를 불러오는 중...</div>`;
+        try {
+          const res = await fetch(`/api/mypage?userId=${encodeURIComponent(loggedInUser.id)}`);
+          const json = await res.json();
+          if (json.success && json.data) {
+            cachedMyPageHong = json.data.hong || null;
+          }
+        } catch (e) {
+          container.innerHTML = `<div style="padding:40px; text-align:center; color:#ef4444;">시즌 뱃지를 불러오지 못했습니다.</div>`;
+          return;
+        }
+      }
+      const badges = (cachedMyPageHong && Array.isArray(cachedMyPageHong.seasonBadges))
+        ? cachedMyPageHong.seasonBadges
+        : [];
+      const bodyHtml = badges.length === 0
+        ? '<div style="padding:40px 0; text-align:center; font-size:13.5px; color:#94a3b8;">아직 기록된 시즌 뱃지가 없습니다.</div>'
+        : `
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:12px;">
+            ${badges.map(sb => `
+              <button type="button" onclick="openLeaderboardModal('${sb.season}')" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; cursor:pointer; text-align:left;">
+                <div style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:800; color:#475569;">
+                  <span>${sb.seasonLabel}</span>
+                  ${sb.isCurrent ? '<span style="width:6px; height:6px; border-radius:50%; background:#22c55e; display:inline-block;" title="진행중"></span>' : ''}
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  ${renderHongBadge(sb)}
+                  <span style="font-size:12.5px; font-weight:800; color:#0f172a;">${sb.hongScore}홍</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      container.innerHTML = `
+        <div class="mypage-header-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:16px; border-bottom:1px solid #f1f5f9; margin-bottom:18px;">
+            <h2 style="font-size:20px; font-weight:900; color:#0f172a; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-medal" style="color:#d97706;"></i> 시즌별 획득 뱃지 <span style="font-size:13px; font-weight:700; color:#64748b;">(${badges.length})</span>
+            </h2>
+            <button type="button" class="btn-admin-sm" onclick="navigateToMyPage()"><i class="fa-solid fa-chevron-left"></i> 마이페이지</button>
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+    }
+
+    function closeLeaderboardModal() {
+      const m = document.getElementById('modal-leaderboard');
+      if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    async function openLeaderboardModal(season = '') {
+      const modal = document.getElementById('modal-leaderboard');
+      const body = document.getElementById('leaderboard-modal-body');
+      if (!modal || !body) return;
+      modal.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+      body.innerHTML = '<div style="padding:34px; text-align:center; color:#64748b;"><i class="fa-solid fa-spinner fa-spin"></i> 리더보드를 불러오는 중...</div>';
+      try {
+        const url = season ? `/api/hong/leaderboard?season=${encodeURIComponent(season)}` : '/api/hong/leaderboard';
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!json.success || !json.data) {
+          body.innerHTML = `<div style="padding:24px; text-align:center; color:#dc2626;">${json.error || '리더보드를 불러오지 못했습니다.'}</div>`;
+          return;
+        }
+        const { season: curViewSeason, seasonLabel, isCurrent = true, availableSeasons = [], entries } = json.data;
+        const seasonOptions = (availableSeasons.length > 0 ? availableSeasons : [{ season: curViewSeason, label: seasonLabel, isCurrent }])
+          .map(s => `<option value="${s.season}" ${s.season === curViewSeason ? 'selected' : ''}>${s.label}${s.isCurrent ? ' (진행중)' : ''}</option>`)
+          .join('');
+        const rowsHtml = (!entries || entries.length === 0)
+          ? '<tr><td colspan="2" style="text-align:center; padding:30px; color:#94a3b8;">아직 집계된 회원이 없습니다.</td></tr>'
+          : entries.map(ent => {
+              const isMe = loggedInUser && loggedInUser.id === ent.userId;
+              const badgeHtml = renderHongBadge({
+                tierName: ent.tierName,
+                tierColor: ent.tierColor,
+                rank: ent.rank
+              });
+              return `
+                <tr style="${isMe ? 'background:#fffbeb;' : ''}">
+                  <td>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      ${badgeHtml}
+                      <button type="button" onclick="closeLeaderboardModal(); openReviewerModal('${ent.userId}', '${(ent.name || '').replace(/'/g, "\\'")}')" style="background:none; border:none; padding:0; font-weight:800; color:#0f172a; cursor:pointer; font-size:13px;">${ent.name}</button>
+                      ${isMe ? '<span style="font-size:10.5px; color:#b45309; font-weight:800;">(나)</span>' : ''}
+                    </div>
+                  </td>
+                  <td style="font-weight:900; color:#7e22ce; white-space:nowrap; text-align:right;">${ent.hongScore}홍</td>
+                </tr>
+              `;
+            }).join('');
+
+        body.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <select onchange="openLeaderboardModal(this.value)" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; font-weight:800; color:#0f172a; background:#fff; cursor:pointer;">
+                ${seasonOptions}
+              </select>
+              ${!isCurrent ? '<span style="font-size:11px; font-weight:700; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:999px;">종료된 시즌</span>' : ''}
+            </div>
+          </div>
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>등급 / 닉네임</th>
+                <th style="text-align:right;">홍</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      } catch (e) {
+        body.innerHTML = '<div style="padding:24px; text-align:center; color:#dc2626;">리더보드 통신 오류가 발생했습니다.</div>';
+      }
+    }
+
     function renderAuthHeader() {
       const demoBar = document.getElementById('demo-reviewer-bar');
       const bannerBar = document.getElementById('banner-bar');
@@ -4512,6 +5222,7 @@
       if (bannerBar) {
         bannerBar.style.display = (loggedInUser && loggedInUser.role === 'admin') ? '' : 'none';
       }
+      updateHeaderCheckinBtn();
 
       if (loggedInUser) {
         if (demoBar) demoBar.style.display = 'none';
@@ -4541,6 +5252,10 @@
           </button>
         `;
       }
+      if (typeof syncHeaderHeight === 'function') {
+        syncHeaderHeight();
+        requestAnimationFrame(syncHeaderHeight);
+      }
     }
 
     function openAuthModal(tab = 'login') {
@@ -4551,6 +5266,7 @@
       document.getElementById('view-mypage').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       const mapEl = document.getElementById('view-map-explore');
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -4832,7 +5548,10 @@
       }
     }
 
-    function navigateToMyPage() {
+    function navigateToMyPage(pushState = true) {
+      if (pushState) {
+        history.pushState({ page: 'mypage' }, '', '#mypage');
+      }
       const addEl = document.getElementById('modal-add-restaurant');
       if (addEl) addEl.classList.remove('open');
       document.getElementById('view-ranking-list').style.display = 'none';
@@ -4842,6 +5561,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       const mapEl = document.getElementById('view-map-explore');
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -4918,18 +5638,24 @@
     function buildAdminUsersRowsHtml(uList) {
       const filtered = getFilteredAdminUsers(uList);
       if (filtered.length === 0) {
-        return '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px;">조건에 맞는 회원이 없습니다.</td></tr>';
+        return '<tr class="admin-empty-row"><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px;">조건에 맞는 회원이 없습니다.</td></tr>';
       }
       return filtered.map(u => {
         const stLabel = u.status === 'active' ? '정상' : (u.status === 'suspended' ? '일시정지' : '영구차단');
         const roleTag = u.role === 'admin' ? `<span style="background:#1e293b;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px;">ADMIN</span>` : '';
-        const demoTag = u.isDemo ? `<span style="background:#e2e8f0;color:#475569;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px;">테스트</span>` : '';
+        const hongBtn = `<button class="btn-admin-sm" onclick="adjustUserHongByAdmin('${u.id}', ${Number(u.hongScore || 0)})"><i class="fa-solid fa-coins" style="color:#d97706;"></i> 홍 조정</button>`;
         const actionBtns = u.role === 'admin'
-          ? `<span style="font-size:11.5px; color:#94a3b8;">관리자 보호됨</span>`
+          ? `
+            <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+              ${hongBtn}
+              <span style="font-size:11.5px; color:#94a3b8;">관리자 보호됨</span>
+            </div>
+          `
           : `
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               ${u.hasPii ? `<button class="btn-admin-sm" onclick="unmaskUserPii('${u.id}')"><i class="fa-solid fa-eye"></i> 신상확인</button>` : ''}
               <button class="btn-admin-sm" onclick="resetUserPasswordByAdmin('${u.id}')"><i class="fa-solid fa-key"></i> 비번초기화</button>
+              ${hongBtn}
               ${u.status !== 'suspended' ? `<button class="btn-admin-sm warn" onclick="moderateUser('${u.id}', 'suspended')">일시정지</button>` : ''}
               ${u.status !== 'banned' ? `<button class="btn-admin-sm danger" onclick="moderateUser('${u.id}', 'banned')">영구차단</button>` : ''}
               ${u.status !== 'active' ? `<button class="btn-admin-sm ok" onclick="moderateUser('${u.id}', 'active')">제재해제</button>` : ''}
@@ -4937,58 +5663,130 @@
           `;
         return `
           <tr>
-            <td>
-              <div style="font-weight:800; color:#0f172a;">${u.id}${roleTag}${demoTag}</div>
-              <div style="font-size:12px; color:#64748b;">${u.name}</div>
+            <td data-label="계정">
+              <div>
+                <div style="font-weight:800; color:#0f172a;">${u.id}${roleTag}</div>
+                <div style="font-size:12px; color:#64748b;">${u.name} · <strong style="color:#7e22ce;">${Number(u.hongScore || 0)}홍</strong></div>
+              </div>
             </td>
-            <td style="font-size:12px; color:#475569; white-space:nowrap;">${u.createdAt || '-'}</td>
-            <td>
-              <span class="status-badge ${u.status}">${stLabel}</span>
-              ${u.banReason ? `<div style="font-size:11px; color:#dc2626; margin-top:4px;">사유: ${u.banReason}</div>` : ''}
+            <td data-label="가입일시" style="font-size:12px; color:#475569; white-space:nowrap;"><span>${u.createdAt || '-'}</span></td>
+            <td data-label="상태">
+              <div>
+                <span class="status-badge ${u.status}">${stLabel}</span>
+                ${u.banReason ? `<div style="font-size:11px; color:#dc2626; margin-top:4px;">사유: ${u.banReason}</div>` : ''}
+              </div>
             </td>
-            <td id="pii-cell-${u.id}">
-              <div style="font-size:12px; color:#0f172a; font-weight:700;">실명: ${u.maskedRealName || '미등록'}</div>
-              <div style="font-size:12px; color:#334155;">${u.maskedEmail}</div>
-              <div style="font-size:12px; color:#64748b;">${u.maskedPhone}</div>
+            <td data-label="연락처" id="pii-cell-${u.id}">
+              <div>
+                <div style="font-size:12px; color:#0f172a; font-weight:700;">실명: ${u.maskedRealName || '미등록'}</div>
+                <div style="font-size:12px; color:#334155;">${u.maskedEmail}</div>
+                <div style="font-size:12px; color:#64748b;">${u.maskedPhone}</div>
+              </div>
             </td>
-            <td style="font-family:monospace; font-size:11.5px; color:#64748b;">${u.ipHash}</td>
-            <td>
-              <div style="font-weight:700;">${u.actualReviewCount}건</div>
-              ${u.actualReviewCount > 0 ? `<button class="btn-admin-sm" style="margin-top:4px;" onclick="viewUserReviewsInAdmin('${u.id}')">리뷰 보기</button>` : ''}
+            <td data-label="리뷰 수">
+              <div>
+                <div style="font-weight:700;">${u.actualReviewCount}건</div>
+                ${u.actualReviewCount > 0 ? `<button class="btn-admin-sm" style="margin-top:4px;" onclick="viewUserReviewsInAdmin('${u.id}')">리뷰 보기</button>` : ''}
+              </div>
             </td>
-            <td>${actionBtns}</td>
+            <td data-label="관리">${actionBtns}</td>
           </tr>
         `;
       }).join('');
     }
 
+    let adminRestaurantQuery = '';
+
+    function getFilteredAdminRestaurants(restList) {
+      const q = (adminRestaurantQuery || '').trim().toLowerCase();
+      if (!q) return restList || [];
+      return (restList || []).filter(r => {
+        const hay = ((r.name || '') + ' ' + (r.area || '') + ' ' + (r.category || '') + ' ' + (r.address || '')).toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function buildAdminRestaurantsRowsHtml(restList) {
+      const filtered = getFilteredAdminRestaurants(restList);
+      if (filtered.length === 0) {
+        return '<tr class="admin-empty-row"><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px;">조건에 맞는 식당이 없습니다.</td></tr>';
+      }
+      return filtered.map(r => `
+        <tr>
+          <td data-label="ID" style="font-weight:700; color:#0f172a;"><span>#${r.id}</span></td>
+          <td data-label="식당명">
+            <button type="button" onclick="navigateToDetail(${r.id})" style="background:none;border:none;padding:0;font-weight:800;color:#0f172a;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:#cbd5e1;">${r.name}</button>
+          </td>
+          <td data-label="지역 / 분류">
+            <div>
+              <div style="font-weight:700; color:#334155;">${r.area || '-'}</div>
+              <div style="font-size:11.5px; color:#64748b;">${r.category || '-'}</div>
+            </div>
+          </td>
+          <td data-label="주소 / 연락처">
+            <div>
+              <div style="font-size:12px; color:#334155;">${r.address || '-'}</div>
+              <div style="font-size:11.5px; color:#64748b;">${r.phone || '-'}</div>
+            </div>
+          </td>
+          <td data-label="평점 / 리뷰" style="white-space:nowrap;">
+            <div>
+              <span style="font-weight:800; color:#d97706;">★ ${Number(r.score || 3).toFixed(2)}</span>
+              <span style="font-size:11.5px; color:#64748b; margin-left:4px;">(${r.reviewCount || 0}건)</span>
+            </div>
+          </td>
+          <td data-label="관리">
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button class="btn-admin-sm" onclick="navigateToDetail(${r.id})"><i class="fa-solid fa-arrow-up-right-from-square"></i> 보기</button>
+              <button class="btn-admin-sm warn" onclick="openAdminEditRestaurantModal(${r.id})"><i class="fa-solid fa-pen"></i> 수정</button>
+              <button class="btn-admin-sm danger" onclick="adminDeleteRestaurant(${r.id}, '${(r.name || '').replace(/'/g, "\\'")}')"><i class="fa-solid fa-trash"></i> 삭제</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateAdminRestaurantFilter(val) {
+      adminRestaurantQuery = val || '';
+      if (!cachedAdminOverview) return;
+      const list = cachedAdminOverview.restaurants || [];
+      const tbody = document.getElementById('admin-restaurants-tbody');
+      const cntEl = document.getElementById('admin-restaurants-count');
+      if (tbody) tbody.innerHTML = buildAdminRestaurantsRowsHtml(list);
+      if (cntEl) cntEl.innerText = `표시 ${getFilteredAdminRestaurants(list).length}곳 / 전체 ${list.length}곳`;
+    }
+
     function buildAdminReviewsRowsHtml(rList) {
       const filtered = getFilteredAdminReviews(rList);
       if (filtered.length === 0) {
-        return '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px;">조건에 맞는 리뷰가 없습니다.</td></tr>';
+        return '<tr class="admin-empty-row"><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px;">조건에 맞는 리뷰가 없습니다.</td></tr>';
       }
       return filtered.map(rv => {
         const tsDisplay = (rv.createdAt && rv.createdAt !== '-') ? rv.createdAt : (rv.date || '-');
         const receiptBadge = rv.receipt ? `<span style="display:inline-block;margin-top:3px;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;padding:1px 6px;border-radius:4px;">영수증</span>` : '';
         return `
           <tr>
-            <td style="font-weight:700; color:#0f172a;">#${rv.id}</td>
-            <td>
+            <td data-label="ID" style="font-weight:700; color:#0f172a;"><span>#${rv.id}</span></td>
+            <td data-label="식당">
               <button type="button" onclick="goToReviewFromAdmin(${rv.restaurantId}, ${rv.id})" style="background:none;border:none;padding:0;font-weight:700;color:#0f172a;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:#cbd5e1;" title="해당 식당 리뷰 위치로 이동">${rv.restaurantName}</button>
             </td>
-            <td>
-              <div style="font-weight:700;">${rv.userName}</div>
-              <button type="button" onclick="viewUserReviewsInAdmin('${rv.userId}')" style="background:none;border:none;padding:0;font-size:11px;color:#2563eb;cursor:pointer;text-decoration:underline;" title="이 작성자 리뷰만 보기">@${rv.userId}</button>
+            <td data-label="작성자">
+              <div>
+                <div style="font-weight:700;">${rv.userName}</div>
+                <button type="button" onclick="viewUserReviewsInAdmin('${rv.userId}')" style="background:none;border:none;padding:0;font-size:11px;color:#2563eb;cursor:pointer;text-decoration:underline;" title="이 작성자 리뷰만 보기">@${rv.userId}</button>
+              </div>
             </td>
-            <td style="font-weight:800; color:#d97706;">
-              <div>★ ${Number(rv.score).toFixed(1)}</div>
-              ${receiptBadge}
+            <td data-label="점수" style="font-weight:800; color:#d97706;">
+              <div>
+                <div>★ ${Number(rv.score).toFixed(1)}</div>
+                ${receiptBadge}
+              </div>
             </td>
-            <td style="max-width:300px; font-size:12.5px; color:#334155;">
+            <td data-label="리뷰 내용" style="max-width:300px; font-size:12.5px; color:#334155;">
               <div onclick="goToReviewFromAdmin(${rv.restaurantId}, ${rv.id})" style="cursor:pointer; line-height:1.45;" title="클릭하여 실제 리뷰로 이동">${rv.comment}</div>
             </td>
-            <td style="font-size:12px; color:#475569; white-space:nowrap;">${tsDisplay}</td>
-            <td>
+            <td data-label="작성일시" style="font-size:12px; color:#475569; white-space:nowrap;"><span>${tsDisplay}</span></td>
+            <td data-label="조치">
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="btn-admin-sm" onclick="goToReviewFromAdmin(${rv.restaurantId}, ${rv.id})" title="실제 리뷰 위치로 이동">
                   <i class="fa-solid fa-arrow-up-right-from-square"></i> 보기
@@ -5052,6 +5850,7 @@
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       document.getElementById('view-admin').style.display = 'block';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       renderAdminPage();
@@ -5089,7 +5888,7 @@
     function renderAdminContent() {
       const container = document.getElementById('admin-content');
       if (!cachedAdminOverview) return;
-      const { summary, users: uList, reviews: rList, auditLogs, reports = [], feedbacks = [] } = cachedAdminOverview;
+      const { summary, users: uList, reviews: rList, restaurants: restList = [], auditLogs, reports = [], feedbacks = [] } = cachedAdminOverview;
 
       let tabBody = '';
       if (currentAdminTab === 'users') {
@@ -5101,7 +5900,7 @@
             <i class="fa-solid fa-lock" style="color:#0f172a;"></i>
             기본적으로 모든 회원의 이메일·연락처는 <strong>마스킹</strong>되어 표시됩니다. <strong>[신상확인]</strong>을 누르면 복호화되며, 열람 기록이 보안 감사 로그에 남습니다.
           </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+          <div class="admin-filter-bar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
             <input type="text" placeholder="아이디 / 닉네임 / 실명 검색..." value="${adminUserFilter.query}" oninput="updateAdminUserFilter('query', this.value)" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; min-width:170px;">
             <select onchange="updateAdminUserFilter('status', this.value)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; background:#fff;">
               <option value="all" ${adminUserFilter.status === 'all' ? 'selected' : ''}>전체 상태</option>
@@ -5114,14 +5913,16 @@
               <option value="created_asc" ${adminUserFilter.sort === 'created_asc' ? 'selected' : ''}>가입일 오래된순</option>
               <option value="reviews_desc" ${adminUserFilter.sort === 'reviews_desc' ? 'selected' : ''}>리뷰 많은순</option>
             </select>
-            <div style="display:flex; align-items:center; gap:4px; font-size:12px; color:#475569;">
+            <div class="admin-date-range" style="display:flex; align-items:center; gap:4px; font-size:12px; color:#475569;">
               <span>가입일:</span>
               <input type="date" value="${adminUserFilter.dateFrom}" onchange="updateAdminUserFilter('dateFrom', this.value)" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
               <span>~</span>
               <input type="date" value="${adminUserFilter.dateTo}" onchange="updateAdminUserFilter('dateTo', this.value)" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
             </div>
-            <button type="button" class="btn-admin-sm" onclick="resetAdminUserFilter()">초기화</button>
-            <span id="admin-users-count" style="margin-left:auto; font-size:12px; font-weight:700; color:#475569;">표시 ${filteredUsers.length}명 / 전체 ${uList.length}명</span>
+            <div class="admin-filter-footer" style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+              <button type="button" class="btn-admin-sm" onclick="resetAdminUserFilter()">초기화</button>
+              <span id="admin-users-count" style="font-size:12px; font-weight:700; color:#475569;">표시 ${filteredUsers.length}명 / 전체 ${uList.length}명</span>
+            </div>
           </div>
           <table class="admin-table">
             <thead>
@@ -5130,7 +5931,6 @@
                 <th>가입일시</th>
                 <th>상태 / 제재사유</th>
                 <th>연락처 (마스킹)</th>
-                <th>최근 IP 해시</th>
                 <th>리뷰 수</th>
                 <th>관리</th>
               </tr>
@@ -5153,7 +5953,7 @@
           .join('');
 
         tabBody = `
-          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+          <div class="admin-filter-bar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
             <select onchange="updateAdminReviewFilter('userId', this.value)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; background:#fff; max-width:220px;">
               <option value="all" ${adminReviewFilter.userId === 'all' ? 'selected' : ''}>전체 작성자 (${rList.length}건)</option>
               ${authorOptions}
@@ -5165,14 +5965,16 @@
               <option value="score_desc" ${adminReviewFilter.sort === 'score_desc' ? 'selected' : ''}>점수 높은순</option>
               <option value="score_asc" ${adminReviewFilter.sort === 'score_asc' ? 'selected' : ''}>점수 낮은순</option>
             </select>
-            <div style="display:flex; align-items:center; gap:4px; font-size:12px; color:#475569;">
+            <div class="admin-date-range" style="display:flex; align-items:center; gap:4px; font-size:12px; color:#475569;">
               <span>작성일:</span>
               <input type="date" value="${adminReviewFilter.dateFrom}" onchange="updateAdminReviewFilter('dateFrom', this.value)" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
               <span>~</span>
               <input type="date" value="${adminReviewFilter.dateTo}" onchange="updateAdminReviewFilter('dateTo', this.value)" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
             </div>
-            <button type="button" class="btn-admin-sm" onclick="resetAdminReviewFilter()">초기화</button>
-            <span id="admin-reviews-count" style="margin-left:auto; font-size:12px; font-weight:700; color:#475569;">표시 ${filteredReviews.length}건 / 전체 ${rList.length}건</span>
+            <div class="admin-filter-footer" style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+              <button type="button" class="btn-admin-sm" onclick="resetAdminReviewFilter()">초기화</button>
+              <span id="admin-reviews-count" style="font-size:12px; font-weight:700; color:#475569;">표시 ${filteredReviews.length}건 / 전체 ${rList.length}건</span>
+            </div>
           </div>
           <table class="admin-table">
             <thead>
@@ -5194,32 +5996,48 @@
           const stBadge = rp.status === 'pending'
             ? `<span class="status-badge suspended">대기중</span>`
             : (rp.status === 'resolved' ? `<span class="status-badge active">처리완료</span>` : `<span class="status-badge" style="background:#f1f5f9;color:#64748b;">기각</span>`);
+          const viewBtn = rp.restaurantId
+            ? `<button class="btn-admin-sm" onclick="goToReviewFromAdmin(${rp.restaurantId}, ${rp.reviewId})" title="실제 리뷰 위치로 이동"><i class="fa-solid fa-arrow-up-right-from-square"></i> 보기</button>`
+            : '';
           const btns = rp.status === 'pending' ? `
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              ${viewBtn}
               <button class="btn-admin-sm" onclick="resolveAdminReport(${rp.id}, 'dismiss')">기각</button>
               <button class="btn-admin-sm warn" onclick="resolveAdminReport(${rp.id}, 'delete_review')">리뷰삭제</button>
               <button class="btn-admin-sm danger" onclick="resolveAdminReport(${rp.id}, 'ban_author')">삭제+차단</button>
             </div>
           ` : `
-            <div style="font-size:11.5px; color:#334155;">
-              <span style="font-weight:800; color:#1d4ed8;">@${rp.resolvedBy || 'admin'}</span> 처리
-              ${rp.resolvedAt ? `<div style="font-size:10.5px; color:#94a3b8;">${rp.resolvedAt}</div>` : ''}
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${viewBtn}
+              <div style="font-size:11.5px; color:#334155;">
+                <span style="font-weight:800; color:#1d4ed8;">@${rp.resolvedBy || 'admin'}</span> 처리
+                ${rp.resolvedAt ? `<div style="font-size:10.5px; color:#94a3b8;">${rp.resolvedAt}</div>` : ''}
+              </div>
             </div>
           `;
           return `
             <tr>
-              <td>#${rp.id}<div style="font-size:11px; color:#94a3b8;">${rp.createdAt}</div></td>
-              <td>${stBadge}</td>
-              <td>
-                <div style="font-weight:700; color:#991b1b;">${rp.reason}</div>
-                <div style="font-size:11px; color:#64748b;">신고자: @${rp.reporterId}</div>
+              <td data-label="신고 ID">
+                <div>
+                  <div>#${rp.id}</div>
+                  <div style="font-size:11px; color:#94a3b8;">${rp.createdAt}</div>
+                </div>
               </td>
-              <td>
-                <div style="font-weight:700;">${rp.restaurantName}</div>
-                <div style="font-size:12px; color:#334155; max-width:260px;">${rp.reviewComment}</div>
-                <div style="font-size:11px; color:#64748b;">작성자: ${rp.authorName} (@${rp.authorId})</div>
+              <td data-label="상태"><div>${stBadge}</div></td>
+              <td data-label="신고 사유">
+                <div>
+                  <div style="font-weight:700; color:#991b1b;">${rp.reason}</div>
+                  <div style="font-size:11px; color:#64748b;">신고자: @${rp.reporterId}</div>
+                </div>
               </td>
-              <td>${btns}</td>
+              <td data-label="대상 리뷰">
+                <div>
+                  <div style="font-weight:700;">${rp.restaurantName}</div>
+                  <div style="font-size:12px; color:#334155; max-width:260px;">${rp.reviewComment}</div>
+                  <div style="font-size:11px; color:#64748b;">작성자: ${rp.authorName} (@${rp.authorId})</div>
+                </div>
+              </td>
+              <td data-label="조치">${btns}</td>
             </tr>
           `;
         }).join('');
@@ -5235,7 +6053,32 @@
                 <th>조치</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">접수된 신고가 없습니다.</td></tr>'}</tbody>
+            <tbody>${rows || '<tr class="admin-empty-row"><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">접수된 신고가 없습니다.</td></tr>'}</tbody>
+          </table>
+        `;
+      } else if (currentAdminTab === 'restaurants') {
+        const filteredRests = getFilteredAdminRestaurants(restList);
+        const rows = buildAdminRestaurantsRowsHtml(restList);
+        tabBody = `
+          <div class="admin-filter-bar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+            <input type="text" placeholder="식당명 / 지역 / 카테고리 / 주소 검색..." value="${adminRestaurantQuery}" oninput="updateAdminRestaurantFilter(this.value)" style="flex:1; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; min-width:190px;">
+            <div class="admin-filter-footer" style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn-admin-sm" onclick="updateAdminRestaurantFilter(''); renderAdminContent();">초기화</button>
+              <span id="admin-restaurants-count" style="font-size:12px; font-weight:700; color:#475569;">표시 ${filteredRests.length}곳 / 전체 ${restList.length}곳</span>
+            </div>
+          </div>
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>식당명</th>
+                <th>지역 / 분류</th>
+                <th>주소 / 연락처</th>
+                <th>평점 / 리뷰</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="admin-restaurants-tbody">${rows}</tbody>
           </table>
         `;
       } else if (currentAdminTab === 'feedbacks') {
@@ -5256,17 +6099,24 @@
             : '';
           return `
             <tr>
-              <td>#${fb.id}<div style="font-size:11px; color:#94a3b8;">${fb.createdAt}</div></td>
-              <td>${stBadge}</td>
-              <td>
+              <td data-label="ID">
+                <div>
+                  <div>#${fb.id}</div>
+                  <div style="font-size:11px; color:#94a3b8;">${fb.createdAt}</div>
+                </div>
+              </td>
+              <td data-label="상태"><div>${stBadge}</div></td>
+              <td data-label="작성자">
                 <div style="font-weight:800; color:#0f172a;">@${fb.userId}</div>
               </td>
-              <td>
-                <div style="font-size:12.5px; color:#334155;">${fb.message}</div>
-                ${photosHtml}
-                <div style="font-size:11px; color:#94a3b8; margin-top:4px;">${fb.deviceInfo}</div>
+              <td data-label="제보 내용">
+                <div>
+                  <div style="font-size:12.5px; color:#334155;">${fb.message}</div>
+                  ${photosHtml}
+                  <div style="font-size:11px; color:#94a3b8; margin-top:4px;">${fb.deviceInfo}</div>
+                </div>
               </td>
-              <td>${btn}</td>
+              <td data-label="처리">${btn}</td>
             </tr>
           `;
         }).join('');
@@ -5282,7 +6132,7 @@
                 <th>처리</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">접수된 오류·제보가 없습니다.</td></tr>'}</tbody>
+            <tbody>${rows || '<tr class="admin-empty-row"><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">접수된 오류·제보가 없습니다.</td></tr>'}</tbody>
           </table>
         `;
       } else {
@@ -5297,7 +6147,10 @@
           UNBAN_USER: { label: '제재 해제', cls: 'active' },
           UNMASK_PII: { label: '개인정보 열람', cls: 'suspended' },
           CHANGE_PASSWORD: { label: '비밀번호 변경', cls: 'active' },
-          RESET_USER_PASSWORD: { label: '임시비번 발급', cls: 'suspended' }
+          RESET_USER_PASSWORD: { label: '임시비번 발급', cls: 'suspended' },
+          ADJUST_HONG: { label: '홍 점수 조정', cls: 'active' },
+          UPDATE_RESTAURANT: { label: '식당 정보 수정', cls: 'suspended' },
+          DELETE_RESTAURANT: { label: '식당 삭제', cls: 'banned' }
         };
         const adminIdsInLogs = Array.from(new Set(['admin', 'admin1', ...auditLogs.map(lg => lg.adminId).filter(Boolean)]));
         const filteredLogs = currentAdminAuditFilter === 'all'
@@ -5318,11 +6171,11 @@
           const meta = actionMeta[lg.action] || { label: lg.action, cls: 'suspended' };
           return `
             <tr>
-              <td style="font-size:12px; color:#64748b; white-space:nowrap;">${lg.createdAt}</td>
-              <td style="font-weight:800; color:#1e40af;">@${lg.adminId}</td>
-              <td><span class="status-badge ${meta.cls}">${meta.label}</span></td>
-              <td style="font-weight:700;">${lg.targetId}</td>
-              <td style="font-size:12.5px; color:#334155;">${lg.detail}</td>
+              <td data-label="일시" style="font-size:12px; color:#64748b; white-space:nowrap;"><span>${lg.createdAt}</span></td>
+              <td data-label="관리자" style="font-weight:800; color:#1e40af;"><span>@${lg.adminId}</span></td>
+              <td data-label="작업 유형"><div><span class="status-badge ${meta.cls}">${meta.label}</span></div></td>
+              <td data-label="대상" style="font-weight:700;"><span>${lg.targetId}</span></td>
+              <td data-label="상세 내용" style="font-size:12.5px; color:#334155;"><span>${lg.detail}</span></td>
             </tr>
           `;
         }).join('');
@@ -5343,7 +6196,7 @@
                 <th>상세 내용</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">해당 조건의 활동 내역이 없습니다.</td></tr>'}</tbody>
+            <tbody>${rows || '<tr class="admin-empty-row"><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">해당 조건의 활동 내역이 없습니다.</td></tr>'}</tbody>
           </table>
         `;
       }
@@ -5367,10 +6220,6 @@
             <div class="admin-stat-val">${summary.totalUsers}명</div>
           </div>
           <div class="admin-stat-box">
-            <div class="admin-stat-label">정상 활동</div>
-            <div class="admin-stat-val" style="color:#16a34a;">${summary.activeUsers}명</div>
-          </div>
-          <div class="admin-stat-box">
             <div class="admin-stat-label">정지 / 차단</div>
             <div class="admin-stat-val" style="color:#dc2626;">${summary.suspendedUsers + summary.bannedUsers}명</div>
           </div>
@@ -5379,14 +6228,25 @@
             <div class="admin-stat-val" style="color:#dc2626;">${summary.pendingReports || 0}건</div>
           </div>
           <div class="admin-stat-box">
-            <div class="admin-stat-label">관리자 공유 로그</div>
-            <div class="admin-stat-val" style="color:#b45309;">${summary.totalAuditLogs}건</div>
+            <div class="admin-stat-label">미확인 오류·제보</div>
+            <div class="admin-stat-val" style="color:#b45309;">${summary.pendingFeedbacks || 0}건</div>
+          </div>
+          <div class="admin-stat-box">
+            <div class="admin-stat-label">오늘 출석</div>
+            <div class="admin-stat-val" style="color:#15803d;">${summary.todayCheckins || 0}명</div>
+          </div>
+          <div class="admin-stat-box">
+            <div class="admin-stat-label">오늘 신규 리뷰</div>
+            <div class="admin-stat-val" style="color:#2563eb;">${summary.todayReviews || 0}건</div>
           </div>
         </div>
 
         <div class="mypage-tabs" style="margin-bottom:16px;">
           <button class="mypage-tab ${currentAdminTab === 'users' ? 'active' : ''}" onclick="switchAdminTab('users')">
-            <i class="fa-solid fa-users-gear"></i> 회원 관리 및 제재
+            <i class="fa-solid fa-users-gear"></i> 회원 관리 (${summary.totalUsers})
+          </button>
+          <button class="mypage-tab ${currentAdminTab === 'restaurants' ? 'active' : ''}" onclick="switchAdminTab('restaurants')">
+            <i class="fa-solid fa-store"></i> 식당 관리 (${restList.length})
           </button>
           <button class="mypage-tab ${currentAdminTab === 'reports' ? 'active' : ''}" onclick="switchAdminTab('reports')">
             <i class="fa-solid fa-flag"></i> 신고 접수함 (${summary.pendingReports || 0})
@@ -5423,13 +6283,122 @@
         const cell = document.getElementById(`pii-cell-${targetId}`);
         if (cell) {
           cell.innerHTML = `
-            <div style="font-size:12px; color:#991b1b; font-weight:800;">실명: ${json.data.realName || '미등록'}</div>
-            <div style="font-size:12px; color:#991b1b; font-weight:700;">${json.data.email}</div>
-            <div style="font-size:12px; color:#991b1b; font-weight:700;">${json.data.phone}</div>
+            <div>
+              <div style="font-size:12px; color:#991b1b; font-weight:800;">실명: ${json.data.realName || '미등록'}</div>
+              <div style="font-size:12px; color:#991b1b; font-weight:700;">${json.data.email}</div>
+              <div style="font-size:12px; color:#991b1b; font-weight:700;">${json.data.phone}</div>
+              <div style="font-size:11px; color:#64748b; font-family:monospace; margin-top:3px;">IP 해시: ${json.data.ipHash || '-'}</div>
+            </div>
           `;
         }
       } catch (e) {
         alert('서버 통신 오류');
+      }
+    }
+
+    async function adjustUserHongByAdmin(targetId, currentHong) {
+      const deltaInput = prompt(`[홍 점수 조정: @${targetId}]\n현재 점수: ${currentHong}홍\n지급하거나 차감할 정수 홍을 입력하세요. (예: 10 또는 -5)`, '10');
+      if (deltaInput === null) return;
+      const delta = parseInt(String(deltaInput).trim(), 10);
+      if (Number.isNaN(delta) || delta === 0) {
+        alert('0이 아닌 올바른 정수 값을 입력해 주세요.');
+        return;
+      }
+      const reason = prompt(`@${targetId} 홍 점수 조정 사유 (${delta >= 0 ? '+' : ''}${delta}홍):`, delta > 0 ? '이벤트 보상 지급' : '어뷰징 점수 회수');
+      if (reason === null) return;
+      try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(targetId)}/hong`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ delta, reason })
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alert(json.error || '홍 점수 조정에 실패했습니다.');
+          return;
+        }
+        alert(`@${targetId}의 이번 시즌 홍이 ${json.hongScore}홍으로 반영되었습니다.`);
+        renderAdminPage();
+      } catch (e) {
+        alert('홍 점수 조정 중 오류가 발생했습니다.');
+      }
+    }
+
+    function openAdminEditRestaurantModal(restId) {
+      if (!cachedAdminOverview) return;
+      const rest = (cachedAdminOverview.restaurants || []).find(r => r.id === restId);
+      if (!rest) return;
+      document.getElementById('admin-edit-rest-id').value = rest.id;
+      document.getElementById('admin-edit-rest-name').value = rest.name || '';
+      document.getElementById('admin-edit-rest-area').value = rest.area || '';
+      document.getElementById('admin-edit-rest-category').value = rest.category || '';
+      document.getElementById('admin-edit-rest-address').value = rest.address || '';
+      document.getElementById('admin-edit-rest-phone').value = rest.phone || '';
+      document.getElementById('admin-edit-rest-hours').value = rest.hours || '';
+      const modal = document.getElementById('modal-admin-edit-restaurant');
+      if (modal) modal.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    function closeAdminEditRestaurantModal() {
+      const modal = document.getElementById('modal-admin-edit-restaurant');
+      if (modal) modal.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    async function submitAdminEditRestaurant() {
+      const restId = parseInt(document.getElementById('admin-edit-rest-id').value, 10);
+      const name = document.getElementById('admin-edit-rest-name').value.trim();
+      if (!restId || !name) {
+        alert('식당 이름을 입력해 주세요.');
+        return;
+      }
+      const payload = {
+        name,
+        area: document.getElementById('admin-edit-rest-area').value.trim(),
+        category: document.getElementById('admin-edit-rest-category').value.trim(),
+        address: document.getElementById('admin-edit-rest-address').value.trim(),
+        phone: document.getElementById('admin-edit-rest-phone').value.trim(),
+        hours: document.getElementById('admin-edit-rest-hours').value.trim()
+      };
+      try {
+        const res = await fetch(`/api/admin/restaurants/${restId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alert(json.error || '식당 수정에 실패했습니다.');
+          return;
+        }
+        closeAdminEditRestaurantModal();
+        await loadDataFromAPI();
+        renderList();
+        renderAdminPage();
+        alert('식당 정보가 수정되었습니다.');
+      } catch (e) {
+        alert('식당 수정 중 오류가 발생했습니다.');
+      }
+    }
+
+    async function adminDeleteRestaurant(restId, restName) {
+      if (!confirm(`정말 '${restName}' 식당을 삭제하시겠습니까?\n이 식당에 달린 리뷰와 북마크도 함께 영구 삭제되며 활동 로그에 기록됩니다.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/admin/restaurants/${restId}`, { method: 'DELETE' });
+        const json = await res.json();
+        if (!json.success) {
+          alert(json.error || '식당 삭제에 실패했습니다.');
+          return;
+        }
+        await loadDataFromAPI();
+        renderList();
+        renderAdminPage();
+        alert(`'${restName}' 식당이 삭제되었습니다.`);
+      } catch (e) {
+        alert('식당 삭제 중 오류가 발생했습니다.');
       }
     }
 
@@ -5527,11 +6496,13 @@
       }
       const m = document.getElementById('modal-feedback');
       if (m) m.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     function closeFeedbackModal() {
       const m = document.getElementById('modal-feedback');
       if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     async function submitFeedback() {
@@ -5689,6 +6660,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       const mapEl = document.getElementById('view-map-explore');
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -5721,7 +6693,10 @@
                 <i class="fa-solid fa-user"></i>
               </div>
               <div>
-                <div style="font-size:18px; font-weight:900; color:#0f172a;">${user.name}</div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  ${renderHongBadge(user.badge)}
+                  <span style="font-size:18px; font-weight:900; color:#0f172a;">${user.name}</span>
+                </div>
                 <div style="font-size:12.5px; color:#64748b; margin-top:2px;">작성한 전체 맛집 리뷰</div>
               </div>
             </div>
@@ -5797,17 +6772,25 @@
       img.src = url;
       if (cap) cap.innerText = caption || '';
       ov.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     function closeLightbox() {
       const ov = document.getElementById('modal-lightbox');
       if (ov) ov.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeLightbox();
         closeEditReviewModal();
+        if (typeof closeLeaderboardModal === 'function') closeLeaderboardModal();
+        if (typeof closeHongInfoModal === 'function') closeHongInfoModal();
+        if (typeof closeCheckinModal === 'function') closeCheckinModal();
+        if (typeof closeFeedbackModal === 'function') closeFeedbackModal();
+        if (typeof closeMapFilterModal === 'function') closeMapFilterModal();
+        if (typeof closeAdminEditRestaurantModal === 'function') closeAdminEditRestaurantModal();
       }
     });
 
@@ -5990,6 +6973,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
 
       const editView = document.getElementById('view-edit-review');
       editView.innerHTML = `
@@ -6341,7 +7325,9 @@
           return;
         }
 
-        const { user, stats, reviews, bookmarks } = json.data;
+        const { user, stats, hong, reviews, bookmarks } = json.data;
+        cachedMyPageHong = hong || null;
+        const myBadgeHtml = hong ? renderHongBadge(hong) : '';
         const avgDisplay = stats.actualAvg !== null ? `${stats.actualAvg.toFixed(2)} ★` : '-';
         const maxDistCount = Math.max(1, ...Object.values(stats.distribution));
 
@@ -6419,9 +7405,6 @@
                   <span style="font-size:12.5px; color:#64748b; background:#f1f5f9; padding:3px 10px; border-radius:12px; font-weight:700;">@${user.id}</span>
                   ${user.isDemo ? `<span style="font-size:11.5px; color:#b45309; background:#fef3c7; padding:3px 8px; border-radius:4px; font-weight:700;">데모 체험 계정</span>` : ''}
                 </div>
-                <p style="font-size:13px; color:#64748b; margin-top:6px;">
-                  나의 평균 평점과 채점 분포를 한눈에 확인할 수 있습니다.
-                </p>
               </div>
               ${!loggedInUser ? `<button class="btn-header-auth" onclick="openAuthModal('register')"><i class="fa-solid fa-user-plus"></i> 내 실제 계정 만들기</button>` : (loggedInUser.role !== 'admin' ? `<button class="btn-header-auth" style="color:#dc2626; border-color:#fecaca; background:#fef2f2;" onclick="toggleDeleteAccountBox()"><i class="fa-solid fa-user-xmark"></i> 회원탈퇴</button>` : '')}
             </div>
@@ -6437,6 +7420,39 @@
                   <input type="password" id="delete-account-pw" placeholder="현재 비밀번호 입력" style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #fca5a5; border-radius:8px; font-size:13px; background:#fff;" onkeydown="if(event.key==='Enter') deleteMyAccount()">
                   <button type="button" onclick="deleteMyAccount()" style="padding:8px 14px; border:none; border-radius:8px; background:#dc2626; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">영구 탈퇴</button>
                   <button type="button" onclick="toggleDeleteAccountBox()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#475569; font-size:12.5px; font-weight:600; cursor:pointer;">취소</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${hong ? `
+              <div class="hong-season-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:13.5px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-crown" style="color:#d97706;"></i> ${hong.seasonLabel} 홍 현황</span>
+                    ${myBadgeHtml}
+                  </div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-admin-sm" onclick="openLeaderboardModal()"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> 리더보드</button>
+                    <button type="button" class="btn-admin-sm" onclick="openHongInfoModal()"><i class="fa-solid fa-clock-rotate-left" style="color:#475569;"></i> 홍 내역 · 안내</button>
+                    <button type="button" class="btn-admin-sm" onclick="navigateToSeasonBadges()"><i class="fa-solid fa-medal" style="color:#d97706;"></i> 시즌별 획득 뱃지</button>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:10px;">
+                  <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+                    <div style="font-size:11.5px; color:#64748b; font-weight:700;">이번 시즌 홍</div>
+                    <div style="font-size:20px; font-weight:900; color:#0f172a; margin-top:2px;">${hong.hongScore}홍</div>
+                  </div>
+                  <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+                    <div style="font-size:11.5px; color:#64748b; font-weight:700;">시즌 순위</div>
+                    <div style="font-size:20px; font-weight:900; color:#0f172a; margin-top:2px;">${hong.rank ? '#' + hong.rank + '위' : '-'}</div>
+                  </div>
+                  <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+                    <div style="font-size:11.5px; color:#64748b; font-weight:700;">이번 달 출석</div>
+                    <div style="font-size:20px; font-weight:900; color:#15803d; margin-top:2px;">${hong.monthCheckinCount}일</div>
+                  </div>
+                </div>
+                <div style="font-size:12px; color:#475569;">
+                  ${hong.isMaxTier ? '<strong style="color:#7e22ce;">최고 등급에 도달했습니다!</strong>' : `다음 등급까지 <strong style="color:#0f172a;">${hong.nextRemaining}홍</strong> 남았습니다.`}
                 </div>
               </div>
             ` : ''}
@@ -6724,11 +7740,13 @@
     function openMapFilterModal() {
       const m = document.getElementById('modal-map-filter');
       if (m) m.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     function closeMapFilterModal() {
       const m = document.getElementById('modal-map-filter');
       if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     function resetMapFilters() {
@@ -6974,15 +7992,73 @@
     function syncHeaderHeight() {
       const h = document.querySelector('header');
       if (h) {
-        document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
+        const rectH = Math.ceil(h.getBoundingClientRect().height || h.offsetHeight);
+        if (rectH > 0) {
+          document.documentElement.style.setProperty('--header-h', rectH + 'px');
+        }
       }
     }
+    syncHeaderHeight();
     window.addEventListener('resize', syncHeaderHeight);
-    document.addEventListener('DOMContentLoaded', syncHeaderHeight);
+    window.addEventListener('load', syncHeaderHeight);
+    document.addEventListener('DOMContentLoaded', () => {
+      syncHeaderHeight();
+      const h = document.querySelector('header');
+      if (h && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => syncHeaderHeight());
+        ro.observe(h);
+      }
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => syncHeaderHeight()).catch(() => {});
+    }
+
+    let modalLockedScrollY = 0;
 
     function syncBodyScrollLock() {
       document.body.classList.remove('overlay-scroll-locked');
+      const hasOpenModal = !!document.querySelector('.modal-overlay.open, .lightbox-overlay.open');
+      if (hasOpenModal) {
+        if (!document.body.classList.contains('modal-scroll-locked')) {
+          modalLockedScrollY = window.scrollY || window.pageYOffset || 0;
+          document.documentElement.classList.add('modal-scroll-locked');
+          document.body.classList.add('modal-scroll-locked');
+          document.body.style.top = (-modalLockedScrollY) + 'px';
+        }
+      } else {
+        if (document.body.classList.contains('modal-scroll-locked')) {
+          document.documentElement.classList.remove('modal-scroll-locked');
+          document.body.classList.remove('modal-scroll-locked');
+          document.body.style.top = '';
+          window.scrollTo(0, modalLockedScrollY);
+        }
+      }
     }
+
+    (function initModalTouchScrollGuard() {
+      let startY = 0;
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!document.body.classList.contains('modal-scroll-locked')) return;
+        const box = e.target && e.target.closest ? e.target.closest('.modal-overlay.open .modal-box') : null;
+        if (!box || box.scrollHeight <= box.clientHeight + 1) {
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+        if (e.touches && e.touches.length > 0) {
+          const dy = e.touches[0].clientY - startY;
+          const atTop = box.scrollTop <= 0;
+          const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+          if ((dy > 0 && atTop) || (dy < 0 && atBottom)) {
+            if (e.cancelable) e.preventDefault();
+          }
+        }
+      }, { passive: false });
+    })();
 
     let lastMainView = 'list';
 
@@ -7013,6 +8089,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       document.getElementById('view-map-explore').style.display = 'block';
       syncBodyScrollLock();
       setMobileNavActive('map');
@@ -7440,6 +8517,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       const mapEl = document.getElementById('view-map-explore');
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -7504,6 +8582,7 @@
       document.getElementById('view-auth').style.display = 'none';
       document.getElementById('view-admin').style.display = 'none';
       const _revProfEl = document.getElementById('view-reviewer-profile'); if (_revProfEl) _revProfEl.style.display = 'none';
+      const _sbViewEl = document.getElementById('view-season-badges'); if (_sbViewEl) _sbViewEl.style.display = 'none';
       const mapEl = document.getElementById('view-map-explore');
       if (mapEl) mapEl.style.display = 'none';
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -7521,6 +8600,10 @@
         navigateToDetail(e.state.id, false);
       } else if (e.state && e.state.page === 'reviewer' && e.state.userId) {
         openReviewerModal(e.state.userId, e.state.fallbackName || '', false);
+      } else if (e.state && e.state.page === 'mypage') {
+        navigateToMyPage(false);
+      } else if (e.state && e.state.page === 'season-badges') {
+        navigateToSeasonBadges(false);
       } else {
         const hash = window.location.hash;
         if (hash.startsWith('#detail/')) {
@@ -7529,6 +8612,10 @@
         } else if (hash.startsWith('#reviewer/')) {
           const uid = decodeURIComponent(hash.replace('#reviewer/', ''));
           openReviewerModal(uid, '', false);
+        } else if (hash === '#mypage') {
+          navigateToMyPage(false);
+        } else if (hash === '#season-badges') {
+          navigateToSeasonBadges(false);
         } else {
           navigateToList(false);
         }
@@ -7720,7 +8807,7 @@
                   <div class="tabelog-review-row">
                     <div class="review-user-row">
                       <span class="review-user-name">
-                        <button type="button" class="reviewer-link-btn" onclick="openReviewerModal('${rev.userId}', '${(rev.userName || '').replace(/'/g, "\\'")}')" title="이 작성자의 전체 리뷰 보기"><i class="fa-solid fa-user-circle" style="color:#64748b; font-size:15px;"></i> ${rev.userName} <i class="fa-solid fa-chevron-right" style="font-size:10px; color:#94a3b8;"></i></button>
+                        ${renderHongBadge(rev.authorBadge)}<button type="button" class="reviewer-link-btn" onclick="openReviewerModal('${rev.userId}', '${(rev.userName || '').replace(/'/g, "\\'")}')" title="이 작성자의 전체 리뷰 보기"><i class="fa-solid fa-user-circle" style="color:#64748b; font-size:15px;"></i> ${rev.userName} <i class="fa-solid fa-chevron-right" style="font-size:10px; color:#94a3b8;"></i></button>
                         ${(isMyReview(rev) || isAdminViewer()) ? `<span class="user-avg-hint">(평소 평균 ${rev.userAvg.toFixed(1)}점)</span>` : ''}
                         ${renderReceiptBadge(rev)}
                         <span class="review-date">${rev.date || '최근 방문'}</span>
@@ -8077,7 +9164,7 @@
                   <div class="tabelog-review-row" id="detail-review-${rev.id}" style="scroll-margin-top:calc(var(--header-h, 70px) + 18px);">
                     <div class="review-user-row">
                       <span class="review-user-name">
-                        <button type="button" class="reviewer-link-btn" onclick="openReviewerModal('${rev.userId}', '${(rev.userName || '').replace(/'/g, "\\'")}')" title="이 작성자의 전체 리뷰 보기"><i class="fa-solid fa-user-circle" style="color:#64748b; font-size:16px;"></i> ${rev.userName} <i class="fa-solid fa-chevron-right" style="font-size:10px; color:#94a3b8;"></i></button>
+                        ${renderHongBadge(rev.authorBadge)}<button type="button" class="reviewer-link-btn" onclick="openReviewerModal('${rev.userId}', '${(rev.userName || '').replace(/'/g, "\\'")}')" title="이 작성자의 전체 리뷰 보기"><i class="fa-solid fa-user-circle" style="color:#64748b; font-size:16px;"></i> ${rev.userName} <i class="fa-solid fa-chevron-right" style="font-size:10px; color:#94a3b8;"></i></button>
                         ${(isMyReview(rev) || isAdminViewer()) ? `<span class="user-avg-hint">(평소 평균 ${rev.userAvg.toFixed(1)}점)</span>` : ''}
                         ${renderReceiptBadge(rev)}
                         <span class="review-date">${rev.date || '최근 방문'}</span>
@@ -8508,6 +9595,9 @@
           currentDetailTab = 'reviews';
           renderDetailPage(updatedR);
           scrollToDetailReviewsList();
+          if (json.hongEarned) {
+            alert(`리뷰가 등록되었습니다! +${json.hongEarned}홍이 적립되었습니다.`);
+          }
         } else {
           alert(json.error || '리뷰 등록에 실패했습니다.');
         }
@@ -9303,6 +10393,7 @@
           // Jump to newly created restaurant's reviews tab & scroll to reviews list
           await navigateToDetail(json.data.id, true, 'reviews');
           scrollToDetailReviewsList();
+          alert('식당 및 리뷰가 등록되어 +5홍이 적립되었습니다!');
         } else {
           alert('등록 실패: ' + (json.error || '알 수 없는 오류'));
         }

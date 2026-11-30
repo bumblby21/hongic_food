@@ -10,12 +10,126 @@ import hashlib
 import secrets
 import base64
 import re
+from datetime import datetime, timezone, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hongchelin.db")
 PII_SECRET = os.environ.get("HONGCHELIN_PII_KEY", "hongchelin-pii-master-key-2026-dev")
 DEFAULT_ADMIN_PASSWORD = os.environ.get("HONGCHELIN_ADMIN_PASSWORD", "admin1234")
 DEFAULT_ADMIN1_PASSWORD = os.environ.get("HONGCHELIN_ADMIN1_PASSWORD", "hongic")
+
+KST = timezone(timedelta(hours=9))
+
+# 비공개 20단계 홍 등급표 (A안: 초반 최소 5홍 간격 ~ 530홍 명예의 전당)
+# 프론트엔드에 전체 목록을 내려주지 않고, 도달한 유저의 등급만 서버에서 계산해 노출
+HONG_TIERS = [
+    (1,  "손님",             0,   "yellow"),
+    (2,  "주방 견학생",       5,   "yellow"),
+    (3,  "설거지 담당",       12,  "yellow"),
+    (4,  "재료 손질 담당",    20,  "yellow"),
+    (5,  "주방 막내",        30,  "yellow"),
+    (6,  "주방 보조",        42,  "green"),
+    (7,  "라인쿡",           56,  "green"),
+    (8,  "파트 담당",        72,  "green"),
+    (9,  "소스 장인",        90,  "green"),
+    (10, "파트장",           112, "blue"),
+    (11, "부주방장",         136, "blue"),
+    (12, "주방장",           164, "blue"),
+    (13, "총괄 셰프",       196, "blue"),
+    (14, "오너셰프",        232, "orange"),
+    (15, "스타 셰프",       272, "orange"),
+    (16, "요리 명장",       316, "orange"),
+    (17, "홍슐랭 1스타",    365, "purple"),
+    (18, "홍슐랭 2스타",    418, "purple"),
+    (19, "홍슐랭 3스타",    473, "purple"),
+    (20, "홍슐랭 명예의 전당", 530, "purple"),
+]
+
+DAILY_CHECKIN_HONG = 1
+REVIEW_REWARD_HONG = 5
+SAME_RESTAURANT_COOLDOWN_DAYS = 7
+
+
+class ReviewCooldownError(Exception):
+    """같은 가게에 7일 이내 중복 리뷰 등록 시 발생하는 예외."""
+    pass
+
+
+def _now_kst():
+    return datetime.now(KST)
+
+
+def _today_kst_str():
+    return _now_kst().strftime("%Y-%m-%d")
+
+
+def _current_season_str():
+    return _now_kst().strftime("%Y-%m")
+
+
+SEASON_ORIGIN = "2026-12"
+BIBLE_SEASONS = [
+    "창세기", "출애굽기", "레위기", "민수기", "신명기",
+    "여호수아", "사사기", "룻기", "사무엘상", "사무엘하",
+    "열왕기상", "열왕기하", "역대상", "역대하", "에스라",
+    "느헤미야", "에스더", "욥기", "시편", "잠언",
+    "전도서", "아가", "이사야", "예레미야", "예레미야애가",
+    "에스겔", "다니엘", "호세아", "요엘", "아모스",
+    "오바댜", "요나", "미가", "나훔", "하박국",
+    "스바냐", "학개", "스가랴", "말라기", "마태복음",
+    "마가복음", "누가복음", "요한복음", "사도행전", "로마서",
+    "고린도전서", "고린도후서", "갈라디아서", "에베소서", "빌립보서",
+    "골로새서", "데살로니가전서", "데살로니가후서", "디모데전서", "디모데후서",
+    "디도서", "빌레몬서", "히브리서", "야고보서", "베드로전서",
+    "베드로후서", "요한일서", "요한이서", "요한삼서", "유다서",
+    "요한계시록",
+]
+
+
+def _format_season_label(season_str):
+    try:
+        idx = 0 if season_str < SEASON_ORIGIN else _months_between(SEASON_ORIGIN, season_str)
+        name = BIBLE_SEASONS[idx % len(BIBLE_SEASONS)]
+        return f"{name} 시즌"
+    except Exception:
+        return season_str
+
+
+def _months_between(prev_season, cur_season):
+    try:
+        py, pm = [int(x) for x in prev_season.split("-")]
+        cy, cm = [int(x) for x in cur_season.split("-")]
+        return max(0, (cy - py) * 12 + (cm - pm))
+    except Exception:
+        return 1
+
+
+def _calc_carryover_hong(prev_score, months_passed=1):
+    """매월 1일 지난달 홍 점수의 75%로 시작 (절대 소수점 없이 정수 내림 처리)."""
+    score = max(0, int(prev_score))
+    for _ in range(max(1, int(months_passed))):
+        score = (score * 75) // 100
+    return int(score)
+
+
+def get_hong_tier(hong_score):
+    """현재 홍 점수(정수)에 해당하는 등급 정보 반환 (다음 등급 이름은 비공개)."""
+    pts = max(0, int(hong_score))
+    current = HONG_TIERS[0]
+    next_min = None
+    for idx, tier in enumerate(HONG_TIERS):
+        if pts >= tier[2]:
+            current = tier
+            next_min = HONG_TIERS[idx + 1][2] if idx + 1 < len(HONG_TIERS) else None
+        else:
+            break
+    return {
+        "tierLevel": current[0],
+        "tierName": current[1],
+        "tierColor": current[3],
+        "nextRemaining": int(next_min - pts) if next_min is not None else 0,
+        "isMaxTier": next_min is None
+    }
 
 
 def _derive_pii_keys():
@@ -305,6 +419,48 @@ def init_db():
         )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_review_reactions_review_id ON review_reactions(review_id)")
+
+    # 9. Season Hong Scores Table (매월 1일 75% 정수 이월 + 시즌 홍 점수)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_season_scores (
+            user_id TEXT NOT NULL,
+            season TEXT NOT NULL,
+            hong_score INTEGER NOT NULL DEFAULT 0,
+            carryover_score INTEGER NOT NULL DEFAULT 0,
+            earned_score INTEGER NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, season),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_season_scores_rank ON user_season_scores(season, hong_score DESC)")
+
+    # 10. Daily Check-ins Table (매일 자정 00:00 KST 기준 하루 1회 출석)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS daily_checkins (
+            user_id TEXT NOT NULL,
+            checkin_date TEXT NOT NULL,
+            season TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, checkin_date),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+    """)
+
+    # 11. Hong Point Logs Table (출석 / 리뷰 / 이월 / 회수 기록)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS hong_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            season TEXT NOT NULL,
+            delta INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            ref_id TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_hong_logs_user_season ON hong_logs(user_id, season, id DESC)")
 
     # Ensure default admin accounts exist (admin & admin1)
     default_admins = [
@@ -710,6 +866,7 @@ def get_restaurant_by_id(restaurant_id, viewer_user_id=None):
     """, (restaurant_id,))
     review_rows = cursor.fetchall()
     reactions_map = _get_reactions_map(cursor, [r["id"] for r in review_rows], viewer_user_id)
+    badge_map = _get_season_badge_map(cursor)
 
     reviews = []
     deltas = []
@@ -762,7 +919,7 @@ def get_restaurant_by_id(restaurant_id, viewer_user_id=None):
             "likeCount": reactions_map.get(rev["id"], {}).get("likeCount", 0),
             "dislikeCount": reactions_map.get(rev["id"], {}).get("dislikeCount", 0),
             "myReaction": reactions_map.get(rev["id"], {}).get("myReaction", ""),
-            "criteria": crit
+            "authorBadge": badge_map.get(rev["user_id"])
         })
 
     score = calculate_restaurant_score(row["base_score"], row["k"], deltas)
@@ -860,9 +1017,329 @@ def _recalculate_user_review_deltas(cursor, user_id):
         )
 
 
+def _ensure_season_rollover(cursor, target_season=None):
+    """현재 시즌(YYYY-MM)에 아직 레코드가 없는 회원을 직전 시즌 75%(정수 내림)로 자동 이월."""
+    cur_season = target_season or _current_season_str()
+    cursor.execute("SELECT id FROM users")
+    all_user_ids = [r["id"] for r in cursor.fetchall()]
+    if not all_user_ids:
+        return cur_season
+
+    cursor.execute("SELECT user_id FROM user_season_scores WHERE season = ?", (cur_season,))
+    existing = {r["user_id"] for r in cursor.fetchall()}
+    missing = [uid for uid in all_user_ids if uid not in existing]
+    if not missing:
+        return cur_season
+
+    for uid in missing:
+        cursor.execute("""
+            SELECT season, hong_score
+            FROM user_season_scores
+            WHERE user_id = ? AND season < ?
+            ORDER BY season DESC
+            LIMIT 1
+        """, (uid, cur_season))
+        prev = cursor.fetchone()
+        carry = 0
+        if prev and int(prev["hong_score"]) > 0:
+            months_passed = _months_between(prev["season"], cur_season)
+            carry = _calc_carryover_hong(prev["hong_score"], months_passed)
+        cursor.execute("""
+            INSERT OR IGNORE INTO user_season_scores (user_id, season, hong_score, carryover_score, earned_score)
+            VALUES (?, ?, ?, ?, 0)
+        """, (uid, cur_season, int(carry), int(carry)))
+        if carry > 0:
+            cursor.execute("""
+                INSERT INTO hong_logs (user_id, season, delta, reason, ref_id)
+                VALUES (?, ?, ?, ?, ?)
+            """, (uid, cur_season, int(carry), f"전 시즌({prev['season']}) 75% 이월", f"carryover:{prev['season']}"))
+
+    return cur_season
+
+
+def _add_hong_points(cursor, user_id, delta, reason, ref_id="", season=None):
+    cur_season = _ensure_season_rollover(cursor, season)
+    delta_int = int(delta)
+    cursor.execute("""
+        INSERT OR IGNORE INTO user_season_scores (user_id, season, hong_score, carryover_score, earned_score)
+        VALUES (?, ?, 0, 0, 0)
+    """, (user_id, cur_season))
+    cursor.execute("""
+        UPDATE user_season_scores
+        SET hong_score = MAX(0, hong_score + ?),
+            earned_score = MAX(0, earned_score + ?),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND season = ?
+    """, (delta_int, delta_int, user_id, cur_season))
+    cursor.execute("""
+        INSERT INTO hong_logs (user_id, season, delta, reason, ref_id)
+        VALUES (?, ?, ?, ?, ?)
+    """, (user_id, cur_season, delta_int, reason, str(ref_id or "")))
+
+
+def _get_season_badge_map(cursor, season=None, ensure_rollover=True):
+    cur_season = _ensure_season_rollover(cursor, season) if ensure_rollover else (season or _current_season_str())
+    season_label = _format_season_label(cur_season)
+    cursor.execute("""
+        SELECT s.user_id, s.hong_score
+        FROM user_season_scores s
+        JOIN users u ON s.user_id = u.id
+        WHERE s.season = ? AND COALESCE(u.status, 'active') = 'active'
+        ORDER BY s.hong_score DESC, s.updated_at ASC, s.user_id ASC
+    """, (cur_season,))
+    rows = cursor.fetchall()
+
+    badge_map = {}
+    rank_counter = 0
+    for row in rows:
+        pts = max(0, int(row["hong_score"]))
+        if pts > 0:
+            rank_counter += 1
+            rank_val = rank_counter
+        else:
+            rank_val = None
+        tier = get_hong_tier(pts)
+        badge_map[row["user_id"]] = {
+            "hongScore": pts,
+            "rank": rank_val,
+            "tierLevel": tier["tierLevel"],
+            "tierName": tier["tierName"],
+            "tierColor": tier["tierColor"],
+            "nextRemaining": tier["nextRemaining"],
+            "isMaxTier": tier["isMaxTier"],
+            "season": cur_season,
+            "seasonLabel": season_label
+        }
+    return badge_map
+
+
+def _seconds_until_kst_midnight():
+    now = _now_kst()
+    tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(0, int((tomorrow - now).total_seconds()))
+
+
+def _build_checkin_status(cursor, user_id):
+    cur_season = _ensure_season_rollover(cursor)
+    today = _today_kst_str()
+    badge_map = _get_season_badge_map(cursor, cur_season)
+    badge = badge_map.get(user_id) or {
+        "hongScore": 0,
+        "rank": None,
+        "tierLevel": 1,
+        "tierName": "손님",
+        "tierColor": "yellow",
+        "nextRemaining": 1,
+        "isMaxTier": False,
+        "season": cur_season,
+        "seasonLabel": _format_season_label(cur_season),
+    }
+    cursor.execute(
+        "SELECT 1 FROM daily_checkins WHERE user_id = ? AND checkin_date = ?",
+        (user_id, today),
+    )
+    checked_today = bool(cursor.fetchone())
+    cursor.execute(
+        "SELECT checkin_date FROM daily_checkins WHERE user_id = ? AND season = ? ORDER BY checkin_date ASC",
+        (user_id, cur_season),
+    )
+    month_dates = [r["checkin_date"] for r in cursor.fetchall()]
+
+    cursor.execute(
+        "SELECT carryover_score, earned_score FROM user_season_scores WHERE user_id = ? AND season = ?",
+        (user_id, cur_season),
+    )
+    s_row = cursor.fetchone()
+    carryover = int(s_row["carryover_score"]) if s_row else 0
+    earned = int(s_row["earned_score"]) if s_row else 0
+
+    return {
+        "season": cur_season,
+        "seasonLabel": _format_season_label(cur_season),
+        "today": today,
+        "checkedInToday": checked_today,
+        "monthDates": month_dates,
+        "monthCheckinCount": len(month_dates),
+        "secondsUntilReset": _seconds_until_kst_midnight(),
+        "hongScore": badge["hongScore"],
+        "carryoverScore": carryover,
+        "earnedScore": earned,
+        "rank": badge["rank"],
+        "tierLevel": badge["tierLevel"],
+        "tierName": badge["tierName"],
+        "tierColor": badge["tierColor"],
+        "nextRemaining": badge["nextRemaining"],
+        "isMaxTier": badge["isMaxTier"],
+    }
+
+
+def get_checkin_status(user_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    status = _build_checkin_status(cursor, user_id)
+    conn.commit()
+    conn.close()
+    return status
+
+
+def daily_checkin(user_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cur_season = _ensure_season_rollover(cursor)
+    today = _today_kst_str()
+
+    cursor.execute(
+        "SELECT 1 FROM daily_checkins WHERE user_id = ? AND checkin_date = ?",
+        (user_id, today),
+    )
+    if cursor.fetchone():
+        status = _build_checkin_status(cursor, user_id)
+        conn.commit()
+        conn.close()
+        return False, status, "오늘은 이미 출석체크를 완료했습니다. 내일 자정(00:00) 이후 다시 받을 수 있습니다."
+
+    prev_status = _build_checkin_status(cursor, user_id)
+    prev_level = prev_status["tierLevel"]
+
+    cursor.execute(
+        "INSERT INTO daily_checkins (user_id, checkin_date, season) VALUES (?, ?, ?)",
+        (user_id, today, cur_season),
+    )
+    _add_hong_points(cursor, user_id, DAILY_CHECKIN_HONG, "일일 출석체크", ref_id=f"checkin:{today}", season=cur_season)
+    status = _build_checkin_status(cursor, user_id)
+    status["leveledUp"] = status["tierLevel"] > prev_level
+    conn.commit()
+    conn.close()
+    return True, status, None
+
+
+def get_season_leaderboard(limit=50, season=None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cur_season = _ensure_season_rollover(cursor)
+
+    cursor.execute("SELECT DISTINCT season FROM user_season_scores ORDER BY season DESC")
+    seasons = [r["season"] for r in cursor.fetchall()]
+    if cur_season not in seasons:
+        seasons.insert(0, cur_season)
+
+    target_season = season if (season and season in seasons) else cur_season
+    season_label = _format_season_label(target_season)
+    available_seasons = [
+        {
+            "season": s,
+            "label": _format_season_label(s),
+            "isCurrent": (s == cur_season),
+        }
+        for s in seasons
+    ]
+
+    cursor.execute("""
+        SELECT s.user_id, u.name, s.hong_score, s.carryover_score, s.earned_score
+        FROM user_season_scores s
+        JOIN users u ON s.user_id = u.id
+        WHERE s.season = ? AND COALESCE(u.status, 'active') = 'active'
+          AND s.user_id NOT IN ('strict', 'generous', 'normal')
+        ORDER BY s.hong_score DESC, s.updated_at ASC, s.user_id ASC
+        LIMIT ?
+    """, (target_season, int(limit)))
+    rows = cursor.fetchall()
+
+    cursor.execute(
+        "SELECT user_id, COUNT(*) AS cnt FROM daily_checkins WHERE season = ? GROUP BY user_id",
+        (target_season,),
+    )
+    checkin_counts = {r["user_id"]: int(r["cnt"]) for r in cursor.fetchall()}
+
+    cursor.execute("""
+        SELECT user_id, COUNT(*) AS cnt
+        FROM hong_logs
+        WHERE season = ? AND delta > 0 AND ref_id LIKE 'review:%'
+        GROUP BY user_id
+    """, (target_season,))
+    review_counts = {r["user_id"]: int(r["cnt"]) for r in cursor.fetchall()}
+
+    entries = []
+    rank_counter = 0
+    for row in rows:
+        pts = max(0, int(row["hong_score"]))
+        if pts > 0:
+            rank_counter += 1
+            rank_val = rank_counter
+        else:
+            rank_val = None
+        tier = get_hong_tier(pts)
+        entries.append({
+            "rank": rank_val,
+            "userId": row["user_id"],
+            "name": row["name"],
+            "hongScore": pts,
+            "carryoverScore": int(row["carryover_score"]),
+            "tierLevel": tier["tierLevel"],
+            "tierName": tier["tierName"],
+            "tierColor": tier["tierColor"],
+            "monthCheckins": checkin_counts.get(row["user_id"], 0),
+            "monthReviews": review_counts.get(row["user_id"], 0),
+        })
+
+    conn.commit()
+    conn.close()
+    return {
+        "season": target_season,
+        "seasonLabel": season_label,
+        "isCurrent": (target_season == cur_season),
+        "availableSeasons": available_seasons,
+        "entries": entries
+    }
+
+
+def _check_same_restaurant_cooldown(cursor, user_id, restaurant_id):
+    cursor.execute("""
+        SELECT created_at, date
+        FROM reviews
+        WHERE user_id = ? AND restaurant_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+    """, (user_id, restaurant_id))
+    last = cursor.fetchone()
+    if not last:
+        return
+
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    last_dt = None
+    raw_ts = (last["created_at"] or "").strip() if "created_at" in last.keys() else ""
+    if raw_ts:
+        try:
+            last_dt = datetime.strptime(raw_ts[:19], "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            last_dt = None
+
+    if last_dt is not None:
+        if (now_utc - last_dt).total_seconds() < SAME_RESTAURANT_COOLDOWN_DAYS * 86400:
+            raise ReviewCooldownError("같은 가게의 리뷰 등록은 일주일에 한 번만 가능합니다.")
+        return
+
+    raw_date = (last["date"] or "").strip()
+    if raw_date:
+        try:
+            last_d = datetime.strptime(raw_date, "%Y.%m.%d").date()
+            if (_now_kst().date() - last_d).days < SAME_RESTAURANT_COOLDOWN_DAYS:
+                raise ReviewCooldownError("같은 가게의 리뷰 등록은 일주일에 한 번만 가능합니다.")
+        except ReviewCooldownError:
+            raise
+        except Exception:
+            pass
+
+
 def add_review(restaurant_id, user_id, score, comment, receipt=False, photos=None, criteria=None, receipt_photo=""):
     conn = get_db()
     cursor = conn.cursor()
+
+    try:
+        _check_same_restaurant_cooldown(cursor, user_id, restaurant_id)
+    except ReviewCooldownError:
+        conn.close()
+        raise
 
     if photos is None:
         photos = []
@@ -887,14 +1364,14 @@ def add_review(restaurant_id, user_id, score, comment, receipt=False, photos=Non
     delta = round(score - prior_avg, 2)
 
     # 3. Insert Review
-    import datetime
-    today_str = datetime.date.today().strftime("%Y.%m.%d")
+    today_str = _now_kst().strftime("%Y.%m.%d")
     cursor.execute("""
         INSERT INTO reviews (restaurant_id, user_id, user_name, user_prior_avg, score, delta, comment, date, receipt, receipt_photo, photos, criteria)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (restaurant_id, user_id, user_name, prior_avg, score, delta, comment, today_str, 1 if (receipt or receipt_photo) else 0, receipt_photo or "", json.dumps(photos), json.dumps(criteria, ensure_ascii=False)))
+    new_review_id = cursor.lastrowid
 
-    # 4. Update User Rating Tendency
+    # 4. Update User Rating Tendency & Award +5 Hong
     new_count = r_count + 1
     new_sum = r_sum + score
     cursor.execute("""
@@ -904,11 +1381,16 @@ def add_review(restaurant_id, user_id, score, comment, receipt=False, photos=Non
     """, (new_count, new_sum, user_id))
     _recalculate_user_review_deltas(cursor, user_id)
 
+    cursor.execute("SELECT name FROM restaurants WHERE id = ?", (restaurant_id,))
+    rest_row = cursor.fetchone()
+    rest_name = rest_row["name"] if rest_row else f"식당 #{restaurant_id}"
+    _add_hong_points(cursor, user_id, REVIEW_REWARD_HONG, f"리뷰 등록 ({rest_name})", ref_id=f"review:{new_review_id}")
+
     conn.commit()
     conn.close()
 
     # Return updated restaurant
-    return get_restaurant_by_id(restaurant_id)
+    return get_restaurant_by_id(restaurant_id, viewer_user_id=user_id)
 
 
 def add_restaurant(name, area, category, address, subway, phone, hours, parking, intro, tags=None, lat=37.5665, lng=126.9780, photos=None, menus=None):
@@ -1125,9 +1607,12 @@ def get_user_by_id(user_id):
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
     row = cursor.fetchone()
-    conn.close()
     if not row:
+        conn.close()
         return None
+    status_info = _build_checkin_status(cursor, user_id)
+    conn.commit()
+    conn.close()
     keys = row.keys()
     return {
         "id": row["id"],
@@ -1135,7 +1620,14 @@ def get_user_by_id(user_id):
         "role": row["role"] if "role" in keys and row["role"] else "user",
         "status": row["status"] if "status" in keys and row["status"] else "active",
         "standardScore": row["standard_score"] if "standard_score" in keys and row["standard_score"] is not None else 3.0,
-        "mustChangePassword": bool(row["must_change_password"]) if "must_change_password" in keys and row["must_change_password"] else False
+        "mustChangePassword": bool(row["must_change_password"]) if "must_change_password" in keys and row["must_change_password"] else False,
+        "hongScore": status_info["hongScore"],
+        "seasonRank": status_info["rank"],
+        "tierLevel": status_info["tierLevel"],
+        "tierName": status_info["tierName"],
+        "tierColor": status_info["tierColor"],
+        "checkedInToday": status_info["checkedInToday"],
+        "seasonLabel": status_info["seasonLabel"]
     }
 
 
@@ -1201,6 +1693,9 @@ def delete_user_account(user_id, password, upload_dir=None):
     cursor.execute("DELETE FROM reviews WHERE user_id = ?", (user_id,))
     cursor.execute("DELETE FROM bookmarks WHERE user_id = ?", (user_id,))
     cursor.execute("DELETE FROM feedbacks WHERE user_id = ?", (user_id,))
+    cursor.execute("DELETE FROM hong_logs WHERE user_id = ?", (user_id,))
+    cursor.execute("DELETE FROM daily_checkins WHERE user_id = ?", (user_id,))
+    cursor.execute("DELETE FROM user_season_scores WHERE user_id = ?", (user_id,))
     cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
     log_admin_action(
         conn,
@@ -1278,6 +1773,7 @@ def get_public_user_reviews(user_id, viewer_user_id=None):
     """, (user_id,))
     rev_rows = cursor.fetchall()
     reactions_map = _get_reactions_map(cursor, [r["id"] for r in rev_rows], viewer_user_id)
+    badge_map = _get_season_badge_map(cursor)
     conn.close()
 
     if not u_row and not rev_rows:
@@ -1327,7 +1823,8 @@ def get_public_user_reviews(user_id, viewer_user_id=None):
     return {
         "user": {
             "id": user_id,
-            "name": display_name
+            "name": display_name,
+            "badge": badge_map.get(user_id)
         },
         "reviewCount": cnt,
         "avgScore": avg_score,
@@ -1424,6 +1921,49 @@ def get_user_mypage(user_id):
             "score": rest_score
         })
 
+    hong_status = _build_checkin_status(cursor, user_id)
+    cursor.execute("""
+        SELECT delta, reason, created_at
+        FROM hong_logs
+        WHERE user_id = ? AND season = ?
+        ORDER BY id DESC
+        LIMIT 10
+    """, (user_id, hong_status["season"]))
+    recent_hong_logs = [
+        {
+            "delta": int(lg["delta"]),
+            "reason": lg["reason"],
+            "createdAt": _format_kst_timestamp(lg["created_at"])
+        }
+        for lg in cursor.fetchall()
+    ]
+    hong_status["recentLogs"] = recent_hong_logs
+
+    cursor.execute("""
+        SELECT season, hong_score
+        FROM user_season_scores
+        WHERE user_id = ?
+        ORDER BY season DESC
+    """, (user_id,))
+    user_seasons = [r["season"] for r in cursor.fetchall()]
+    season_badges = []
+    for s in user_seasons:
+        s_map = _get_season_badge_map(cursor, season=s, ensure_rollover=False)
+        b = s_map.get(user_id)
+        if b:
+            season_badges.append({
+                "season": s,
+                "seasonLabel": _format_season_label(s),
+                "hongScore": int(b["hongScore"]),
+                "rank": b["rank"],
+                "tierLevel": b["tierLevel"],
+                "tierName": b["tierName"],
+                "tierColor": b["tierColor"],
+                "isCurrent": (s == hong_status["season"]),
+            })
+    hong_status["seasonBadges"] = season_badges
+
+    conn.commit()
     conn.close()
 
     return {
@@ -1438,6 +1978,7 @@ def get_user_mypage(user_id):
             "actualAvg": actual_avg,
             "distribution": dist
         },
+        "hong": hong_status,
         "reviews": my_reviews,
         "bookmarks": bookmarks
     }
@@ -1472,10 +2013,13 @@ def get_admin_overview():
     conn = get_db()
     cursor = conn.cursor()
 
+    badge_map = _get_season_badge_map(cursor)
+
     cursor.execute("""
         SELECT id, name, email_enc, phone_enc, real_name_enc, role, status, ban_reason, last_ip_hash,
                review_count, rating_sum, standard_score, created_at
         FROM users
+        WHERE id NOT IN ('strict', 'generous', 'normal')
         ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END, created_at DESC, id ASC
     """)
     user_rows = cursor.fetchall()
@@ -1494,6 +2038,7 @@ def get_admin_overview():
         cursor.execute("SELECT COUNT(*) FROM reviews WHERE user_id = ?", (u["id"],))
         actual_reviews = cursor.fetchone()[0]
 
+        ub = badge_map.get(u["id"]) or {}
         users_list.append({
             "id": u["id"],
             "name": u["name"],
@@ -1506,7 +2051,11 @@ def get_admin_overview():
             "hasPii": bool(raw_email or raw_phone or raw_real_name),
             "ipHash": u["last_ip_hash"] or "-",
             "actualReviewCount": actual_reviews,
-            "isDemo": u["id"] in ("strict", "generous", "normal"),
+            "isDemo": False,
+            "hongScore": int(ub.get("hongScore", 0)),
+            "tierName": ub.get("tierName", "손님"),
+            "tierColor": ub.get("tierColor", "yellow"),
+            "seasonRank": ub.get("rank"),
             "createdAt": _format_kst_timestamp(u["created_at"])
         })
 
@@ -1554,6 +2103,7 @@ def get_admin_overview():
     cursor.execute("""
         SELECT rp.id, rp.review_id, rp.reporter_id, rp.reason, rp.detail, rp.status,
                rp.resolved_by, rp.resolved_at, rp.created_at,
+               r.restaurant_id AS restaurant_id,
                r.user_id AS author_id, r.user_name AS author_name, r.comment AS review_comment,
                rest.name AS restaurant_name
         FROM reports rp
@@ -1566,6 +2116,7 @@ def get_admin_overview():
         {
             "id": rp["id"],
             "reviewId": rp["review_id"],
+            "restaurantId": rp["restaurant_id"],
             "reporterId": rp["reporter_id"],
             "reason": rp["reason"],
             "detail": rp["detail"] or "",
@@ -1608,6 +2159,40 @@ def get_admin_overview():
         })
     pending_feedbacks_count = sum(1 for fb in feedbacks_list if fb["status"] == "pending")
 
+    today_kst = _today_kst_str()
+    today_dot = _now_kst().strftime("%Y.%m.%d")
+    cursor.execute("SELECT COUNT(*) FROM daily_checkins WHERE checkin_date = ?", (today_kst,))
+    today_checkins = int(cursor.fetchone()[0])
+    cursor.execute(
+        "SELECT COUNT(*) FROM reviews WHERE date = ? OR date(datetime(created_at, '+9 hours')) = ?",
+        (today_dot, today_kst),
+    )
+    today_reviews = int(cursor.fetchone()[0])
+
+    cursor.execute("""
+        SELECT id, name, area, category, address, phone, hours, subway, base_score, k
+        FROM restaurants
+        ORDER BY id DESC
+    """)
+    restaurants_list = []
+    for rest in cursor.fetchall():
+        cursor.execute("SELECT delta FROM reviews WHERE restaurant_id = ?", (rest["id"],))
+        deltas = [d["delta"] for d in cursor.fetchall()]
+        rest_score = calculate_restaurant_score(rest["base_score"], rest["k"], deltas)
+        restaurants_list.append({
+            "id": rest["id"],
+            "name": rest["name"],
+            "area": rest["area"] or "",
+            "category": rest["category"] or "",
+            "address": rest["address"] or "",
+            "phone": rest["phone"] or "",
+            "hours": rest["hours"] or "",
+            "subway": rest["subway"] or "",
+            "reviewCount": len(deltas),
+            "score": rest_score,
+        })
+
+    conn.commit()
     conn.close()
     return {
         "summary": {
@@ -1618,10 +2203,14 @@ def get_admin_overview():
             "totalReviews": len(reviews_list),
             "totalAuditLogs": len(audit_logs),
             "pendingReports": pending_reports_count,
-            "pendingFeedbacks": pending_feedbacks_count
+            "pendingFeedbacks": pending_feedbacks_count,
+            "todayCheckins": today_checkins,
+            "todayReviews": today_reviews,
+            "totalRestaurants": len(restaurants_list),
         },
         "users": users_list,
         "reviews": reviews_list,
+        "restaurants": restaurants_list,
         "auditLogs": audit_logs,
         "reports": reports_list,
         "feedbacks": feedbacks_list
@@ -1742,9 +2331,16 @@ def delete_own_review(review_id, user_id):
         (old_score, user_id)
     )
     _recalculate_user_review_deltas(cursor, user_id)
+    cur_season = _current_season_str()
+    cursor.execute(
+        "SELECT 1 FROM hong_logs WHERE user_id = ? AND season = ? AND ref_id = ? AND delta > 0",
+        (user_id, cur_season, f"review:{review_id}")
+    )
+    if cursor.fetchone():
+        _add_hong_points(cursor, user_id, -REVIEW_REWARD_HONG, "리뷰 삭제로 인한 홍 회수", ref_id=f"revoke_review:{review_id}", season=cur_season)
     conn.commit()
     conn.close()
-    return get_restaurant_by_id(rest_id), None
+    return get_restaurant_by_id(rest_id, viewer_user_id=user_id), None
 
 
 def admin_delete_review(admin_id, review_id, reason="관리자 직권 삭제"):
@@ -1762,7 +2358,116 @@ def admin_delete_review(admin_id, review_id, reason="관리자 직권 삭제"):
         (float(rv["score"]), rv["user_id"]),
     )
     _recalculate_user_review_deltas(cursor, rv["user_id"])
+    cur_season = _current_season_str()
+    cursor.execute(
+        "SELECT 1 FROM hong_logs WHERE user_id = ? AND season = ? AND ref_id = ? AND delta > 0",
+        (rv["user_id"], cur_season, f"review:{review_id}")
+    )
+    if cursor.fetchone():
+        _add_hong_points(cursor, rv["user_id"], -REVIEW_REWARD_HONG, "관리자 리뷰 삭제로 인한 홍 회수", ref_id=f"revoke_review:{review_id}", season=cur_season)
     log_admin_action(conn, admin_id, "DELETE_REVIEW", f"review#{review_id} (user:{rv['user_id']})", f"{reason} / 내용: {rv['comment'][:40]}")
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def admin_adjust_user_hong(admin_id, target_user_id, delta, reason="관리자 수동 조정"):
+    try:
+        delta_int = int(delta)
+    except Exception:
+        return None, "올바른 정수 홍 점수를 입력해 주세요."
+    if delta_int == 0:
+        return None, "0홍은 조정할 수 없습니다."
+
+    clean_uid = (target_user_id or "").strip()
+    clean_reason = (reason or "관리자 수동 조정").strip() or "관리자 수동 조정"
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name FROM users WHERE id = ?", (clean_uid,))
+    u = cursor.fetchone()
+    if not u:
+        conn.close()
+        return None, "대상 회원을 찾을 수 없습니다."
+
+    _add_hong_points(cursor, clean_uid, delta_int, f"관리자 조정: {clean_reason}", ref_id=f"admin_adjust:{admin_id}")
+    log_admin_action(conn, admin_id, "ADJUST_HONG", clean_uid, f"{delta_int:+d}홍 / 사유: {clean_reason}")
+    st = _build_checkin_status(cursor, clean_uid)
+    conn.commit()
+    conn.close()
+    return st["hongScore"], None
+
+
+def admin_update_restaurant(admin_id, restaurant_id, name, area="", category="", address="", phone="", hours=""):
+    clean_name = (name or "").strip()
+    if not clean_name:
+        return False, "식당 이름을 입력해 주세요."
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name FROM restaurants WHERE id = ?", (restaurant_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False, "식당을 찾을 수 없습니다."
+
+    cursor.execute("""
+        UPDATE restaurants
+        SET name = ?, area = ?, category = ?, address = ?, phone = ?, hours = ?
+        WHERE id = ?
+    """, (
+        clean_name,
+        (area or "").strip(),
+        (category or "").strip(),
+        (address or "").strip(),
+        (phone or "").strip(),
+        (hours or "").strip(),
+        restaurant_id,
+    ))
+    log_admin_action(conn, admin_id, "UPDATE_RESTAURANT", f"restaurant#{restaurant_id}", f"{clean_name} 정보 수정")
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def admin_delete_restaurant(admin_id, restaurant_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name FROM restaurants WHERE id = ?", (restaurant_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False, "식당을 찾을 수 없습니다."
+
+    rest_name = row["name"]
+    cursor.execute("SELECT id, user_id, score FROM reviews WHERE restaurant_id = ?", (restaurant_id,))
+    rev_rows = cursor.fetchall()
+    affected_users = {}
+    rev_ids = []
+    for rv in rev_rows:
+        rev_ids.append(rv["id"])
+        uid = rv["user_id"]
+        if uid not in affected_users:
+            affected_users[uid] = {"cnt": 0, "sum": 0.0}
+        affected_users[uid]["cnt"] += 1
+        affected_users[uid]["sum"] += float(rv["score"])
+
+    if rev_ids:
+        placeholders = ",".join("?" for _ in rev_ids)
+        cursor.execute(f"DELETE FROM review_reactions WHERE review_id IN ({placeholders})", rev_ids)
+        cursor.execute(f"DELETE FROM reports WHERE review_id IN ({placeholders})", rev_ids)
+        cursor.execute("DELETE FROM reviews WHERE restaurant_id = ?", (restaurant_id,))
+
+    cursor.execute("DELETE FROM bookmarks WHERE restaurant_id = ?", (restaurant_id,))
+    cursor.execute("DELETE FROM restaurants WHERE id = ?", (restaurant_id,))
+
+    for uid, agg in affected_users.items():
+        cursor.execute(
+            "UPDATE users SET review_count = MAX(0, review_count - ?), rating_sum = MAX(0.0, rating_sum - ?) WHERE id = ?",
+            (agg["cnt"], agg["sum"], uid),
+        )
+        _recalculate_user_review_deltas(cursor, uid)
+
+    log_admin_action(conn, admin_id, "DELETE_RESTAURANT", f"restaurant#{restaurant_id}", f"{rest_name} 식당 삭제 (리뷰 {len(rev_ids)}건)")
     conn.commit()
     conn.close()
     return True, None
@@ -1870,6 +2575,9 @@ def resolve_feedback(admin_id, feedback_id):
 def reset_database():
     conn = get_db()
     cursor = conn.cursor()
+    cursor.execute("DROP TABLE IF EXISTS hong_logs")
+    cursor.execute("DROP TABLE IF EXISTS daily_checkins")
+    cursor.execute("DROP TABLE IF EXISTS user_season_scores")
     cursor.execute("DROP TABLE IF EXISTS feedbacks")
     cursor.execute("DROP TABLE IF EXISTS reports")
     cursor.execute("DROP TABLE IF EXISTS admin_audit_logs")

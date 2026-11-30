@@ -518,6 +518,53 @@ def admin_remove_review(review_id):
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/admin/users/<target_id>/hong", methods=["POST"])
+def admin_adjust_hong_route(target_id):
+    admin_user, err_resp = _require_admin()
+    if err_resp:
+        return err_resp
+    try:
+        data = request.json or {}
+        delta = data.get("delta")
+        reason = (data.get("reason") or "관리자 수동 조정").strip()
+        new_score, err = database.admin_adjust_user_hong(admin_user["id"], target_id, delta, reason=reason)
+        if err:
+            return jsonify({"success": False, "error": err}), 400
+        return jsonify({"success": True, "hongScore": new_score})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/admin/restaurants/<int:restaurant_id>", methods=["PUT", "DELETE"])
+def admin_manage_restaurant_route(restaurant_id):
+    admin_user, err_resp = _require_admin()
+    if err_resp:
+        return err_resp
+    try:
+        if request.method == "PUT":
+            data = request.json or {}
+            ok, err = database.admin_update_restaurant(
+                admin_user["id"],
+                restaurant_id,
+                name=data.get("name", ""),
+                area=data.get("area", ""),
+                category=data.get("category", ""),
+                address=data.get("address", ""),
+                phone=data.get("phone", ""),
+                hours=data.get("hours", ""),
+            )
+            if not ok:
+                return jsonify({"success": False, "error": err}), 400
+            return jsonify({"success": True})
+
+        ok, err = database.admin_delete_restaurant(admin_user["id"], restaurant_id)
+        if not ok:
+            return jsonify({"success": False, "error": err}), 404
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route("/api/reports", methods=["POST"])
 def create_report_route():
     try:
@@ -618,6 +665,49 @@ def update_standard_score():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/hong/status", methods=["GET"])
+def hong_status_route():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "로그인이 필요합니다."}), 401
+    try:
+        data = database.get_checkin_status(user_id)
+        return jsonify({"success": True, "data": data})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/hong/checkin", methods=["POST"])
+def hong_checkin_route():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "출석체크를 하려면 로그인이 필요합니다."}), 401
+    u_info = database.get_user_by_id(user_id)
+    if not u_info or u_info.get("status") != "active":
+        return jsonify({"success": False, "error": "정지된 계정은 출석체크를 할 수 없습니다."}), 403
+    try:
+        ok, status, err = database.daily_checkin(user_id)
+        if not ok:
+            return jsonify({"success": False, "error": err, "data": status}), 400
+        return jsonify({
+            "success": True,
+            "data": status,
+            "message": "출석체크 완료! +1홍이 적립되었습니다."
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/hong/leaderboard", methods=["GET"])
+def hong_leaderboard_route():
+    try:
+        season = (request.args.get("season") or "").strip() or None
+        data = database.get_season_leaderboard(limit=50, season=season)
+        return jsonify({"success": True, "data": data})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route("/api/bookmarks", methods=["GET"])
 def get_bookmarks():
     user_id = session.get("user_id") or request.args.get("userId")
@@ -666,20 +756,24 @@ def create_review():
 
         criteria = data.get("criteria", {})
 
-        updated_restaurant = database.add_review(
-            restaurant_id=restaurant_id,
-            user_id=user_id,
-            score=score,
-            comment=comment,
-            receipt=receipt,
-            photos=photos,
-            criteria=criteria,
-            receipt_photo=receipt_photo,
-        )
+        try:
+            updated_restaurant = database.add_review(
+                restaurant_id=restaurant_id,
+                user_id=user_id,
+                score=score,
+                comment=comment,
+                receipt=receipt,
+                photos=photos,
+                criteria=criteria,
+                receipt_photo=receipt_photo,
+            )
+        except database.ReviewCooldownError as ce:
+            return jsonify({"success": False, "error": str(ce)}), 400
 
         return jsonify({
             "success": True,
-            "message": "리뷰가 SQLite 데이터베이스에 성공적으로 영구 저장되었습니다.",
+            "message": "리뷰가 등록되어 +5홍이 적립되었습니다.",
+            "hongEarned": database.REVIEW_REWARD_HONG,
             "data": updated_restaurant
         })
     except Exception as e:
@@ -823,7 +917,7 @@ def create_restaurant():
         # 2. Add initial review if provided
         initial_review = data.get("initialReview")
         if initial_review:
-            user_id = initial_review.get("userId", "normal")
+            user_id = session.get("user_id") or initial_review.get("userId", "normal")
             score = float(initial_review.get("score", 4.0))
             comment = initial_review.get("comment", "정말 만족스러운 식사였습니다. 추천합니다!")
             criteria = initial_review.get("criteria", {})
@@ -831,18 +925,21 @@ def create_restaurant():
             receipt_photo = (initial_review.get("receiptPhoto") or "").strip()
             if receipt_photo and receipt_photo not in VERIFIED_RECEIPT_URLS:
                 receipt_photo = ""
-            database.add_review(
-                restaurant_id=target_id,
-                user_id=user_id,
-                score=score,
-                comment=comment,
-                receipt=bool(receipt_photo),
-                photos=rev_photos,
-                criteria=criteria,
-                receipt_photo=receipt_photo,
-            )
+            try:
+                database.add_review(
+                    restaurant_id=target_id,
+                    user_id=user_id,
+                    score=score,
+                    comment=comment,
+                    receipt=bool(receipt_photo),
+                    photos=rev_photos,
+                    criteria=criteria,
+                    receipt_photo=receipt_photo,
+                )
+            except database.ReviewCooldownError as ce:
+                return jsonify({"success": False, "error": str(ce)}), 400
 
-        restaurant = database.get_restaurant_by_id(target_id)
+        restaurant = database.get_restaurant_by_id(target_id, viewer_user_id=session.get("user_id"))
         return jsonify({
             "success": True,
             "message": f"'{name}' 식당이 홍슐랭 랭킹판에 성공적으로 반영되었습니다!",
