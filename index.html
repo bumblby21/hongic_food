@@ -4894,6 +4894,10 @@
         }
         renderAuthHeader();
         renderDynamicAreaTabs();
+        if (isMapOpen) {
+          updateMapPins();
+          renderMapSideList();
+        }
         if (loggedInUser && loggedInUser.mustChangePassword && typeof openForceResetModal === 'function') {
           openForceResetModal();
         }
@@ -7831,7 +7835,10 @@
       if (map && !searchQuery) {
         try {
           const bounds = map.getBounds();
-          if (bounds && bounds.isValid()) {
+          const sw = bounds && bounds.getSouthWest ? bounds.getSouthWest() : null;
+          const ne = bounds && bounds.getNorthEast ? bounds.getNorthEast() : null;
+          const hasArea = sw && ne && Math.abs(ne.lat - sw.lat) > 0.0001 && Math.abs(ne.lng - sw.lng) > 0.0001;
+          if (bounds && bounds.isValid() && hasArea) {
             visibleList = allFiltered.filter(r => bounds.contains([r.lat, r.lng]));
             usingViewport = true;
           }
@@ -8132,12 +8139,13 @@
       document.getElementById('view-map-explore').style.display = 'block';
       syncBodyScrollLock();
       setMobileNavActive('map');
-      renderMapSideList();
       initMapIfNeeded();
+      renderMapSideList();
       setTimeout(() => {
         if (map) {
           map.invalidateSize();
           fitAllMapPins();
+          renderMapSideList();
         }
       }, 150);
     }
@@ -8291,6 +8299,7 @@
 
       if (isMapOpen) {
         updateMapPins();
+        renderMapSideList();
       }
     }
 
