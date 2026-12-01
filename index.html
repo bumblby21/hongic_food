@@ -1519,10 +1519,12 @@
       white-space: nowrap;
     }
     .hong-pin-bubble i { color: #d97706; font-size: 11px; }
+    .hong-pin-bubble i.pin-icon-cafe { color: #7c4a2d; font-size: 11.5px; }
     .hong-pin-bar { width: 16px; height: 3px; border-radius: 2px; margin-top: 3px; background: #94a3b8; }
     .hong-pin-bar.lv-high { background: #22c55e; }
     .hong-pin-bar.lv-mid { background: #f59e0b; }
     .hong-pin.highlighted .hong-pin-bubble { background: #0f172a; color: #fbbf24; }
+    .hong-pin.highlighted .hong-pin-bubble i.pin-icon-cafe { color: #fde68a; }
     .custom-marker {
       display: inline-flex;
       align-items: center;
@@ -7573,12 +7575,20 @@
       return s.length > 12 ? s.slice(0, 12) + '…' : s;
     }
 
+    function _isCafePlace(r) {
+      const cat = String((r && r.category) || '').toLowerCase();
+      return /(카페|디저트|커피|베이커리|제과|빙수|찻집|티하우스|와플|도넛|케이크|마카롱|아이스크림|젤라또|로스터리|에스프레소|cafe|coffee|bakery|dessert)/.test(cat);
+    }
+
     function _buildRestaurantMarkerIcon(r, isHighlighted) {
       const score = calcScore(r);
       const lv = score >= 4 ? 'lv-high' : (score >= 3 ? 'lv-mid' : '');
       const scoreColor = isHighlighted ? '#fde68a' : '#d97706';
+      const iconHtml = _isCafePlace(r)
+        ? '<i class="fa-solid fa-mug-saucer pin-icon-cafe"></i>'
+        : '<i class="fa-solid fa-utensils"></i>';
       return L.divIcon({
-        html: `<div class="hong-pin${isHighlighted ? ' highlighted' : ''}"><div class="hong-pin-bubble"><i class="fa-solid fa-utensils"></i><span>${_formatMapMarkerName(r.name)}</span><span style="color:${scoreColor};">${score.toFixed(2)}</span></div><div class="hong-pin-bar ${lv}"></div></div>`,
+        html: `<div class="hong-pin${isHighlighted ? ' highlighted' : ''}"><div class="hong-pin-bubble">${iconHtml}<span>${_formatMapMarkerName(r.name)}</span><span style="color:${scoreColor};">${score.toFixed(2)}</span></div><div class="hong-pin-bar ${lv}"></div></div>`,
         className: '',
         iconSize: null,
         iconAnchor: [0, 0]
