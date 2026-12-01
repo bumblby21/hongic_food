@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="홍슐랭">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=2">
@@ -2470,6 +2470,19 @@
     .filter-checkbox-label {
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    /* iOS Safari / iPhone PWA 전용 상단 상태바 블러 회피 여백 */
+    @supports (-webkit-touch-callout: none) {
+      @media (max-width: 768px) {
+        header {
+          padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+        }
+        .modal-overlay {
+          padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
+          padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+        }
+      }
     }
 
     /* Mobile Bottom Tab Navigation (Hidden on Desktop) */
