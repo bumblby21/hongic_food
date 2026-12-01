@@ -2479,9 +2479,47 @@
     }
 
 
-    /* Mobile Bottom Tab Navigation (Hidden on Desktop) */
+    /* Bottom Tab Navigation (Visible on Desktop & Mobile) */
+    body {
+      padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    }
     .mobile-bottom-nav {
-      display: none;
+      display: flex;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 120;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+    .mobile-nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      background: transparent;
+      border: none;
+      color: #64748b;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    .mobile-nav-item i {
+      font-size: 17px;
+    }
+    .mobile-nav-item.active {
+      color: #0f172a;
+    }
+    .mobile-nav-item.active i {
+      color: #d97706;
     }
     .banner-mobile-toggle {
       display: none;
@@ -2819,44 +2857,6 @@
       header {
         touch-action: none;
         overscroll-behavior: none;
-      }
-      .mobile-bottom-nav {
-        display: flex;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 120;
-        background: #ffffff;
-        border-top: 1px solid #e2e8f0;
-        padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
-        touch-action: none;
-        overscroll-behavior: none;
-      }
-      .mobile-nav-item {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        background: transparent;
-        border: none;
-        color: #64748b;
-        font-size: 10.5px;
-        font-weight: 700;
-        cursor: pointer;
-        padding: 4px 0;
-      }
-      .mobile-nav-item i {
-        font-size: 17px;
-      }
-      .mobile-nav-item.active {
-        color: #0f172a;
-      }
-      .mobile-nav-item.active i {
-        color: #d97706;
       }
 
       /* Add-Restaurant Split Modal Mobile Fix (Naver Map Bottom Sheet Style) */
@@ -3376,7 +3376,7 @@
       top: var(--header-h, 66px);
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: calc(56px + env(safe-area-inset-bottom));
       z-index: 80;
       background: #ffffff;
     }
