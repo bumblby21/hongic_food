@@ -2518,7 +2518,6 @@
       .btn-header-mypage {
         display: none !important;
       }
-      }
       .reviewer-bar {
         display: flex;
         flex-wrap: nowrap;
@@ -4140,8 +4139,8 @@
   </div>
 
   <!-- Modal: Map Filter Popup -->
-  <div class="modal-overlay" id="modal-map-filter" onclick="if(event.target===this) closeMapFilterModal()">
-    <div class="modal-box" style="max-width:380px; width:92%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22);">
+  <div class="modal-overlay" id="modal-map-filter" onmousedown="this._bgDown=(event.target===this)" onclick="if(event.target===this && this._bgDown) closeMapFilterModal()">
+    <div class="modal-box" style="max-width:380px; width:92%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); user-select:none; -webkit-user-select:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
         <div style="font-size:16px; font-weight:900; color:#0f172a;">
           <i class="fa-solid fa-sliders" style="color:#d97706;"></i> 지도 맛집 필터
@@ -4153,12 +4152,13 @@
           <span>최소 평점</span>
           <strong id="map-min-score-label" style="color:#d97706; font-size:14px;">전체</strong>
         </label>
-        <input type="range" id="map-min-score-slider" min="0" max="4.5" step="0.1" value="0" style="width:100%; accent-color:#d97706; cursor:pointer;" oninput="handleMapMinScore(this.value)">
-        <div style="display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; margin-top:4px;">
-          <span>전체</span>
-          <span>2.5점</span>
-          <span>3.5점</span>
-          <span>4.5점</span>
+        <input type="range" id="map-min-score-slider" min="0" max="4.5" step="0.1" value="0" style="width:100%; height:32px; accent-color:#d97706; cursor:pointer; touch-action:pan-x;" oninput="handleMapMinScore(this.value)" onchange="handleMapMinScore(this.value)">
+        <div style="display:flex; justify-content:space-between; gap:6px; margin-top:6px;">
+          <button type="button" onclick="setMapMinScorePreset(0)" style="flex:1; padding:5px 0; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; cursor:pointer;">전체</button>
+          <button type="button" onclick="setMapMinScorePreset(2.5)" style="flex:1; padding:5px 0; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; cursor:pointer;">2.5+</button>
+          <button type="button" onclick="setMapMinScorePreset(3.0)" style="flex:1; padding:5px 0; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; cursor:pointer;">3.0+</button>
+          <button type="button" onclick="setMapMinScorePreset(3.5)" style="flex:1; padding:5px 0; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; cursor:pointer;">3.5+</button>
+          <button type="button" onclick="setMapMinScorePreset(4.0)" style="flex:1; padding:5px 0; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; cursor:pointer;">4.0+</button>
         </div>
       </div>
       <div class="form-group" style="margin-bottom:20px;">
@@ -7704,17 +7704,34 @@
       }
     }
 
+    let mapSearchQuery = '';
     let mapMinScore = 0;
     let mapReceiptOnly = false;
 
     function getMapFilteredRestaurants() {
-      let list = getFilteredRestaurants();
+      let list = restaurants.slice().filter(r => (r.reviewCount ?? (r.reviews ? r.reviews.length : 0)) > 0);
+      if (mapSearchQuery) {
+        list = list.filter(r => {
+          const nameMatch = (r.name || '').toLowerCase().includes(mapSearchQuery);
+          const areaMatch = (r.area || '').toLowerCase().includes(mapSearchQuery);
+          const catMatch = (r.category || '').toLowerCase().includes(mapSearchQuery);
+          const addrMatch = (r.address || '').toLowerCase().includes(mapSearchQuery);
+          const subwayMatch = (r.subway || '').toLowerCase().includes(mapSearchQuery);
+          const tagMatch = r.tags && r.tags.some(t => t.toLowerCase().includes(mapSearchQuery));
+          const menuMatch = r.menus && r.menus.some(m => (m.name || '').toLowerCase().includes(mapSearchQuery) || (m.desc && m.desc.toLowerCase().includes(mapSearchQuery)));
+          return nameMatch || areaMatch || catMatch || addrMatch || subwayMatch || tagMatch || menuMatch;
+        });
+      }
+      if (currentArea !== 'ALL') {
+        list = list.filter(r => r.area === currentArea);
+      }
       if (mapMinScore > 0) {
         list = list.filter(r => calcScore(r) >= mapMinScore);
       }
       if (mapReceiptOnly) {
         list = list.filter(r => r.hasReceiptReview || (r.reviews && r.reviews.some(rv => rv.receipt)));
       }
+      list.sort((a, b) => calcScore(b) - calcScore(a));
       return list;
     }
 
@@ -7778,15 +7795,36 @@
     }
 
     function openMapFilterModal() {
+      const sl = document.getElementById('map-min-score-slider');
+      if (sl) sl.value = mapMinScore;
+      const lbl = document.getElementById('map-min-score-label');
+      if (lbl) lbl.innerText = mapMinScore <= 0 ? '전체' : `${mapMinScore.toFixed(1)}점 이상`;
+      const chk = document.getElementById('map-receipt-only-check');
+      if (chk) chk.checked = Boolean(mapReceiptOnly);
       const m = document.getElementById('modal-map-filter');
       if (m) m.classList.add('open');
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
     }
 
     function closeMapFilterModal() {
+      const sl = document.getElementById('map-min-score-slider');
+      if (sl) mapMinScore = parseFloat(sl.value) || 0;
+      const chk = document.getElementById('map-receipt-only-check');
+      if (chk) mapReceiptOnly = Boolean(chk.checked);
+      const lbl = document.getElementById('map-min-score-label');
+      if (lbl) lbl.innerText = mapMinScore <= 0 ? '전체' : `${mapMinScore.toFixed(1)}점 이상`;
+      updateMapFilterBtnUI();
+      updateMapPins();
+      renderMapSideList();
       const m = document.getElementById('modal-map-filter');
       if (m) m.classList.remove('open');
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    function setMapMinScorePreset(val) {
+      const sl = document.getElementById('map-min-score-slider');
+      if (sl) sl.value = val;
+      handleMapMinScore(val);
     }
 
     function resetMapFilters() {
@@ -7799,8 +7837,8 @@
       const chk = document.getElementById('map-receipt-only-check');
       if (chk) chk.checked = false;
       updateMapFilterBtnUI();
-      renderMapSideList();
       updateMapPins();
+      renderMapSideList();
     }
 
     function handleMapMinScore(val) {
@@ -7808,15 +7846,15 @@
       const lbl = document.getElementById('map-min-score-label');
       if (lbl) lbl.innerText = mapMinScore <= 0 ? '전체' : `${mapMinScore.toFixed(1)}점 이상`;
       updateMapFilterBtnUI();
-      renderMapSideList();
       updateMapPins();
+      renderMapSideList();
     }
 
     function toggleMapReceiptOnly(checked) {
       mapReceiptOnly = Boolean(checked);
       updateMapFilterBtnUI();
-      renderMapSideList();
       updateMapPins();
+      renderMapSideList();
     }
 
     function loadMoreMapSideList() {
@@ -7832,7 +7870,7 @@
       // Show only restaurants inside current map viewport (unless user is actively searching by keyword)
       let visibleList = allFiltered;
       let usingViewport = false;
-      if (map && !searchQuery) {
+      if (map && !mapSearchQuery) {
         try {
           const bounds = map.getBounds();
           const sw = bounds && bounds.getSouthWest ? bounds.getSouthWest() : null;
@@ -8011,25 +8049,23 @@
     })();
 
     function handleMapSearch(val) {
-      searchQuery = val.trim().toLowerCase();
+      mapSearchQuery = val.trim().toLowerCase();
       const s1 = document.getElementById('map-side-search');
       const s2 = document.getElementById('map-mobile-search');
-      const s3 = document.getElementById('search-input');
       if (s1 && s1.value !== val) s1.value = val;
       if (s2 && s2.value !== val) s2.value = val;
-      if (s3 && s3.value !== val) s3.value = val;
-      renderMapSideList();
       updateMapPins();
       fitAllMapPins();
+      renderMapSideList();
     }
 
     function filterMapArea(area, btn) {
       currentArea = area;
       document.querySelectorAll('.map-side-chip').forEach(c => c.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      renderMapSideList();
       updateMapPins();
       fitAllMapPins();
+      renderMapSideList();
     }
 
     function syncHeaderHeight() {
@@ -8087,6 +8123,7 @@
       }, { passive: true });
       document.addEventListener('touchmove', (e) => {
         if (!document.body.classList.contains('modal-scroll-locked')) return;
+        if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
         const box = e.target && e.target.closest ? e.target.closest('.modal-overlay.open .modal-box') : null;
         if (!box || box.scrollHeight <= box.clientHeight + 1) {
           if (e.cancelable) e.preventDefault();
