@@ -7560,15 +7560,6 @@
     let mapSideDisplayLimit = 40;
 
     const NAVER_MAP_TILE_URL = 'https://map.pstatic.net/nrb/styles/basic/1793947325/{z}/{x}/{y}.png?mt=bg.ol.ts.lko';
-    const MAP_LABEL_ZOOM = 17;
-
-    function _clusterBucketLabel(n) {
-      const buckets = [100, 50, 20, 10, 5, 2];
-      for (const b of buckets) {
-        if (n >= b) return { label: b + '+', bucket: b };
-      }
-      return { label: String(n), bucket: 1 };
-    }
 
     function _formatMapMarkerName(name) {
       const s = String(name || '').trim();
@@ -7603,44 +7594,7 @@
           maxZoom: 20
         }).addTo(map);
 
-        if (typeof L.markerClusterGroup === 'function') {
-          markerClusterGroup = L.markerClusterGroup({
-            showCoverageOnHover: false,
-            zoomToBoundsOnClick: false,
-            spiderfyOnMaxZoom: true,
-            animate: true,
-            animateAddingMarkers: false,
-            removeOutsideVisibleBounds: true,
-            chunkedLoading: true,
-            disableClusteringAtZoom: 18,
-            maxClusterRadius: function(zoom) {
-              if (zoom <= 11) return 90;
-              if (zoom <= 13) return 80;
-              if (zoom === 14) return 70;
-              if (zoom === 15) return 60;
-              if (zoom === 16) return 48;
-              return 36;
-            },
-            iconCreateFunction: function(cluster) {
-              const cnt = cluster.getChildCount();
-              const { label, bucket } = _clusterBucketLabel(cnt);
-              const sizeMap = { 1: 38, 2: 40, 5: 44, 10: 48, 20: 52, 50: 56, 100: 60 };
-              const size = sizeMap[bucket] || 40;
-              const cls = bucket >= 50 ? 'cluster-xl' : '';
-              return L.divIcon({
-                html: `<div class="hong-cluster-icon ${cls}" style="width:${size}px;height:${size}px;">${label}</div>`,
-                className: '',
-                iconSize: [size, size]
-              });
-            }
-          });
-          markerClusterGroup.on('clusterclick', (e) => {
-            e.layer.zoomToBounds({ padding: [60, 60] });
-          });
-          map.addLayer(markerClusterGroup);
-        } else {
-          markerClusterGroup = L.layerGroup().addTo(map);
-        }
+        markerClusterGroup = L.layerGroup().addTo(map);
 
         map.on('click', () => {
           closeMobileMapSheet();
@@ -7675,22 +7629,18 @@
       markers = {};
 
       const filtered = getMapFilteredRestaurants();
-      const newMarkers = [];
       filtered.forEach(r => {
-        const icon = _buildRestaurantMarkerIcon(r, highlightedMapId === r.id);
-        const marker = L.marker([r.lat, r.lng], { icon });
+        const isHl = highlightedMapId === r.id;
+        const icon = _buildRestaurantMarkerIcon(r, isHl);
+        const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: isHl ? 1000 : 0 });
         marker.on('click', () => focusRestaurantOnMap(r.id));
         markers[r.id] = marker;
-        newMarkers.push(marker);
+        if (markerClusterGroup) {
+          markerClusterGroup.addLayer(marker);
+        } else {
+          marker.addTo(map);
+        }
       });
-
-      if (markerClusterGroup && typeof markerClusterGroup.addLayers === 'function') {
-        markerClusterGroup.addLayers(newMarkers);
-      } else if (markerClusterGroup) {
-        newMarkers.forEach(m => markerClusterGroup.addLayer(m));
-      } else {
-        newMarkers.forEach(m => m.addTo(map));
-      }
     }
 
     function fitAllMapPins() {
@@ -7711,22 +7661,16 @@
       if (prevId && prevId !== id && markers[prevId]) {
         const prevR = restaurants.find(x => x.id === prevId);
         if (prevR) markers[prevId].setIcon(_buildRestaurantMarkerIcon(prevR, false));
+        markers[prevId].setZIndexOffset(0);
       }
       if (markers[id]) {
         markers[id].setIcon(_buildRestaurantMarkerIcon(r, true));
+        markers[id].setZIndexOffset(1000);
       }
 
       if (map) {
-        const targetZoom = Math.max(map.getZoom(), MAP_LABEL_ZOOM);
+        const targetZoom = Math.max(map.getZoom(), 16);
         map.flyTo([r.lat, r.lng], targetZoom, { duration: 0.45 });
-        const mk = markers[id];
-        if (mk && markerClusterGroup && typeof markerClusterGroup.getVisibleParent === 'function') {
-          map.once('moveend', () => {
-            if (markerClusterGroup.getVisibleParent(mk) !== mk && typeof markerClusterGroup.zoomToShowLayer === 'function') {
-              markerClusterGroup.zoomToShowLayer(mk);
-            }
-          });
-        }
       }
       renderMapSideList();
 
