@@ -481,6 +481,7 @@ def init_db():
     cursor.execute("DELETE FROM user_season_scores WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
     cursor.execute("DELETE FROM daily_checkins WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
     cursor.execute("DELETE FROM hong_logs WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
+    _backfill_genesis_review_hong(cursor)
 
     conn.commit()
 
@@ -1087,6 +1088,33 @@ def _add_hong_points(cursor, user_id, delta, reason, ref_id="", season=None):
         INSERT INTO hong_logs (user_id, season, delta, reason, ref_id)
         VALUES (?, ?, ?, ?, ?)
     """, (user_id, cur_season, delta_int, reason, str(ref_id or "")))
+
+
+def _backfill_genesis_review_hong(cursor):
+    """창세기 시즌 도입 이전 작성되어 아직 홍 점수가 적립되지 않은 일반 회원 리뷰를 창세기 시즌에 소급 적립."""
+    cursor.execute("""
+        SELECT r.id, r.user_id, COALESCE(rest.name, '식당 #' || r.restaurant_id) AS rest_name
+        FROM reviews r
+        JOIN users u ON r.user_id = u.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        WHERE COALESCE(u.role, 'user') != 'admin'
+          AND u.id NOT IN ('strict', 'generous', 'normal')
+          AND NOT EXISTS (
+              SELECT 1 FROM hong_logs h
+              WHERE h.ref_id = ('review:' || r.id) AND h.delta > 0
+          )
+        ORDER BY r.id ASC
+    """)
+    rows = cursor.fetchall()
+    for row in rows:
+        _add_hong_points(
+            cursor,
+            row["user_id"],
+            REVIEW_REWARD_HONG,
+            f"창세기 시즌 이전 리뷰 소급 적립 ({row['rest_name']})",
+            ref_id=f"review:{row['id']}",
+            season=SEASON_ORIGIN,
+        )
 
 
 def _get_season_badge_map(cursor, season=None, ensure_rollover=True):
