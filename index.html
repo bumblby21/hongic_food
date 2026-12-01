@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>홍슐랭 가이드 (Hongchelin Guide)</title>
   <meta name="description" content="믿을 수 있는 우리만의 맛집 지도 & 랭킹">
   <meta property="og:type" content="website">
@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://hongic-food-guide.duckdns.org/icons/icon-512.png">
 
   <!-- PWA (홈 화면에 추가 / 앱 모드) -->
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#111827">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -52,6 +52,10 @@
       margin: 0;
       padding: 0;
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    }
+
+    html {
+      background-color: #111827;
     }
 
     body {
@@ -2472,18 +2476,6 @@
       flex-shrink: 0;
     }
 
-    /* iOS Safari / iPhone PWA 전용 상단 상태바 블러 회피 여백 */
-    @supports (-webkit-touch-callout: none) {
-      @media (max-width: 768px) {
-        header {
-          padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
-        }
-        .modal-overlay {
-          padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
-          padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-        }
-      }
-    }
 
     /* Mobile Bottom Tab Navigation (Hidden on Desktop) */
     .mobile-bottom-nav {
