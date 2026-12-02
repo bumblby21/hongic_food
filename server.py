@@ -708,6 +708,20 @@ def hong_leaderboard_route():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/hong/tiers", methods=["GET"])
+def hong_tiers_route():
+    tiers = [
+        {
+            "tierLevel": lvl,
+            "tierName": name,
+            "minScore": min_score,
+            "tierColor": color,
+        }
+        for (lvl, name, min_score, color) in database.HONG_TIERS
+    ]
+    return jsonify({"success": True, "data": tiers})
+
+
 @app.route("/api/bookmarks", methods=["GET"])
 def get_bookmarks():
     user_id = session.get("user_id") or request.args.get("userId")

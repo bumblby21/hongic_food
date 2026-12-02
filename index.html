@@ -4221,6 +4221,21 @@
     </div>
   </div>
 
+  <!-- Modal: Hong Tier Table -->
+  <div class="modal-overlay" id="modal-hong-tiers" onclick="if(event.target===this) closeHongTiersModal()">
+    <div class="modal-box" style="max-width:500px; width:94%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:86vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-size:17px; font-weight:900; color:#0f172a;">
+          <i class="fa-solid fa-layer-group" style="color:#7e22ce;"></i> 홍 등급표
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeHongTiersModal()">&times;</button>
+      </div>
+      <div id="hong-tiers-modal-body">
+        <div style="padding:30px; text-align:center; color:#64748b;">등급표를 불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Admin Edit Restaurant -->
   <div class="modal-overlay" id="modal-admin-edit-restaurant" onclick="if(event.target===this) closeAdminEditRestaurantModal()">
     <div class="modal-box" style="max-width:460px; width:94%; background:#ffffff; border-radius:14px; padding:22px; box-shadow:0 12px 32px rgba(15,23,42,0.22); max-height:88vh; overflow-y:auto;">
@@ -5094,6 +5109,66 @@
       `;
       modal.classList.add('open');
       if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    let cachedHongTiers = null;
+
+    function closeHongTiersModal() {
+      const m = document.getElementById('modal-hong-tiers');
+      if (m) m.classList.remove('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+    }
+
+    async function openHongTiersModal() {
+      const modal = document.getElementById('modal-hong-tiers');
+      const body = document.getElementById('hong-tiers-modal-body');
+      if (!modal || !body) return;
+      modal.classList.add('open');
+      if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
+      if (!cachedHongTiers) {
+        body.innerHTML = '<div style="padding:30px; text-align:center; color:#64748b;"><i class="fa-solid fa-spinner fa-spin"></i> 등급표를 불러오는 중...</div>';
+        try {
+          const res = await fetch('/api/hong/tiers');
+          const json = await res.json();
+          if (!json.success || !Array.isArray(json.data)) {
+            body.innerHTML = `<div style="padding:24px; text-align:center; color:#dc2626;">${json.error || '등급표를 불러오지 못했습니다.'}</div>`;
+            return;
+          }
+          cachedHongTiers = json.data;
+        } catch (e) {
+          body.innerHTML = '<div style="padding:24px; text-align:center; color:#dc2626;">등급표 통신 오류가 발생했습니다.</div>';
+          return;
+        }
+      }
+      const myTierLevel = (cachedMyPageHong && cachedMyPageHong.tierLevel) ? Number(cachedMyPageHong.tierLevel) : null;
+      const rowsHtml = cachedHongTiers.map(t => {
+        const isCurrent = myTierLevel !== null && Number(t.tierLevel) === myTierLevel;
+        const badgeHtml = renderHongBadge({ tierName: t.tierName, tierColor: t.tierColor });
+        return `
+          <tr style="${isCurrent ? 'background:#fffbeb;' : ''}">
+            <td style="font-weight:800; color:#64748b; white-space:nowrap;">Lv.${t.tierLevel}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${badgeHtml}
+                ${isCurrent ? '<span style="font-size:10.5px; color:#b45309; font-weight:800;">(현재)</span>' : ''}
+              </div>
+            </td>
+            <td style="font-weight:900; color:#7e22ce; white-space:nowrap; text-align:right;">${t.minScore}홍 이상</td>
+          </tr>
+        `;
+      }).join('');
+      body.innerHTML = `
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>단계</th>
+              <th>등급</th>
+              <th style="text-align:right;">기준 홍</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
     }
 
     function navigateToSeasonBadges(pushState = true) {
@@ -6842,6 +6917,7 @@
         closeEditReviewModal();
         if (typeof closeLeaderboardModal === 'function') closeLeaderboardModal();
         if (typeof closeHongInfoModal === 'function') closeHongInfoModal();
+        if (typeof closeHongTiersModal === 'function') closeHongTiersModal();
         if (typeof closeCheckinModal === 'function') closeCheckinModal();
         if (typeof closeFeedbackModal === 'function') closeFeedbackModal();
         if (typeof closeMapFilterModal === 'function') closeMapFilterModal();
@@ -7488,6 +7564,7 @@
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn-admin-sm" onclick="openLeaderboardModal()"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> 리더보드</button>
                     <button type="button" class="btn-admin-sm" onclick="openHongInfoModal()"><i class="fa-solid fa-clock-rotate-left" style="color:#475569;"></i> 홍 내역 · 안내</button>
+                    <button type="button" class="btn-admin-sm" onclick="openHongTiersModal()"><i class="fa-solid fa-layer-group" style="color:#7e22ce;"></i> 등급표</button>
                     <button type="button" class="btn-admin-sm" onclick="navigateToSeasonBadges()"><i class="fa-solid fa-medal" style="color:#d97706;"></i> 시즌별 획득 뱃지</button>
                   </div>
                 </div>
@@ -7512,7 +7589,10 @@
             ` : ((user.isAdmin || (loggedInUser && loggedInUser.role === 'admin')) ? `
               <div class="hong-season-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <span style="font-size:12.5px; color:#64748b; font-weight:700;"><i class="fa-solid fa-shield-halved" style="color:#475569;"></i> 관리자 계정은 홍 적립 및 리더보드 집계에서 제외됩니다.</span>
-                <button type="button" class="btn-admin-sm" onclick="openLeaderboardModal()"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> 리더보드 보기</button>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn-admin-sm" onclick="openLeaderboardModal()"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> 리더보드 보기</button>
+                  <button type="button" class="btn-admin-sm" onclick="openHongTiersModal()"><i class="fa-solid fa-layer-group" style="color:#7e22ce;"></i> 등급표</button>
+                </div>
               </div>
             ` : '')}
 
