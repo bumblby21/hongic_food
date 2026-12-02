@@ -5,7 +5,34 @@ import math
 import uuid
 import shutil
 import subprocess
+import smtplib
+import ssl
+from datetime import timedelta
+from email.message import EmailMessage
 from PIL import Image, ImageOps
+
+
+def _load_dotenv_if_present():
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k:
+                    os.environ.setdefault(k, v)
+    except Exception:
+        pass
+
+
+_load_dotenv_if_present()
+
 import database
 
 app = Flask(__name__, static_folder=".")
@@ -13,6 +40,8 @@ app.config['JSON_AS_ASCII'] = False
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10MB max upload
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 if os.environ.get("HONGCHELIN_HTTPS") == "1":
     app.config['SESSION_COOKIE_SECURE'] = True
 app.secret_key = os.environ.get("HONGCHELIN_SECRET", "hongchelin-local-secret-key-2026")
@@ -358,6 +387,7 @@ def auth_register():
             return jsonify({"success": False, "error": err}), 409
 
         session["user_id"] = user["id"]
+        session.permanent = True
         return jsonify({"success": True, "user": user, "bookmarkIds": []})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
@@ -369,6 +399,7 @@ def auth_login():
         data = request.json or {}
         user_id = (data.get("userId") or "").strip()
         password = data.get("password") or ""
+        remember = bool(data.get("remember", True))
         if not user_id or not password:
             return jsonify({"success": False, "error": "아이디와 비밀번호를 모두 입력해 주세요."}), 400
 
@@ -379,6 +410,7 @@ def auth_login():
             return jsonify({"success": False, "error": err}), status_code
 
         session["user_id"] = user["id"]
+        session.permanent = remember
         bookmark_ids = database.get_user_bookmark_ids(user["id"])
         return jsonify({"success": True, "user": user, "bookmarkIds": bookmark_ids})
     except Exception as e:
@@ -387,7 +419,7 @@ def auth_login():
 
 @app.route("/api/auth/logout", methods=["POST"])
 def auth_logout():
-    session.pop("user_id", None)
+    session.clear()
     return jsonify({"success": True})
 
 
@@ -428,6 +460,147 @@ def auth_delete_account():
             return jsonify({"success": False, "error": err}), status_code
         session.pop("user_id", None)
         return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+def _send_recovery_email(to_email, subject, body_text):
+    smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
+    smtp_port_raw = (os.environ.get("SMTP_PORT") or "587").strip()
+    try:
+        smtp_port = int(smtp_port_raw)
+    except Exception:
+        smtp_port = 587
+    smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+    smtp_pw = (os.environ.get("SMTP_PASSWORD") or "").strip()
+    smtp_from = (os.environ.get("SMTP_FROM") or "").strip() or (f"홍슐랭 가이드 <{smtp_user}>" if smtp_user else "")
+
+    if not (smtp_host and smtp_user and smtp_pw):
+        return False, "이메일 발송 서버(SMTP)가 아직 설정되지 않았습니다. 관리자에게 문의해 주세요."
+
+    msg = EmailMessage()
+    msg["From"] = smtp_from
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(body_text)
+
+    try:
+        ctx = ssl.create_default_context()
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10, context=ctx) as server:
+                server.login(smtp_user, smtp_pw)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+                server.ehlo()
+                server.starttls(context=ctx)
+                server.ehlo()
+                server.login(smtp_user, smtp_pw)
+                server.send_message(msg)
+        return True, None
+    except Exception as e:
+        print("SMTP recovery email error:", e)
+        return False, "이메일 발송 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
+
+
+@app.route("/api/auth/find-id/request", methods=["POST"])
+def auth_find_id_request():
+    try:
+        data = request.json or {}
+        real_name = (data.get("realName") or "").strip()
+        email = (data.get("email") or "").strip()
+        if not real_name or not email:
+            return jsonify({"success": False, "error": "실명과 가입 이메일을 모두 입력해 주세요."}), 400
+
+        matches = database.find_users_for_id_recovery(real_name, email)
+        if not matches:
+            return jsonify({"success": False, "error": "입력하신 실명과 이메일이 일치하는 계정을 찾을 수 없습니다."}), 404
+
+        ids = [m["id"] for m in matches]
+        code, err = database.create_email_verification_code("find_id", ",".join(ids), email)
+        if err:
+            return jsonify({"success": False, "error": err}), 429
+
+        subject = "[홍슐랭 가이드] 아이디 찾기 이메일 인증코드"
+        body_text = (
+            f"안녕하세요, 홍슐랭 가이드입니다.\n\n"
+            f"아이디 찾기 인증코드: {code}\n"
+            f"(인증코드는 10분간 유효합니다.)\n\n"
+            f"본인이 요청하지 않으셨다면 이 메일을 무시해 주세요."
+        )
+        ok, mail_err = _send_recovery_email(matches[0]["email"], subject, body_text)
+        if not ok:
+            return jsonify({"success": False, "error": mail_err}), 500
+        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효)"})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/auth/find-id/verify", methods=["POST"])
+def auth_find_id_verify():
+    try:
+        data = request.json or {}
+        email = (data.get("email") or "").strip()
+        code = (data.get("code") or "").strip()
+        if not email or not code:
+            return jsonify({"success": False, "error": "이메일과 인증코드를 모두 입력해 주세요."}), 400
+
+        ok, res = database.verify_email_code("find_id", email, code, consume=True)
+        if not ok:
+            return jsonify({"success": False, "error": res}), 400
+        user_ids = [uid for uid in str(res).split(",") if uid]
+        return jsonify({"success": True, "userIds": user_ids})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/auth/reset-pw/request", methods=["POST"])
+def auth_reset_pw_request():
+    try:
+        data = request.json or {}
+        user_id = (data.get("userId") or "").strip()
+        email = (data.get("email") or "").strip()
+        if not user_id or not email:
+            return jsonify({"success": False, "error": "아이디와 가입 이메일을 모두 입력해 주세요."}), 400
+
+        user = database.find_user_for_pw_recovery(user_id, email)
+        if not user:
+            return jsonify({"success": False, "error": "입력하신 아이디와 이메일이 일치하는 계정을 찾을 수 없습니다."}), 404
+
+        code, err = database.create_email_verification_code("reset_pw", user["id"], email)
+        if err:
+            return jsonify({"success": False, "error": err}), 429
+
+        subject = "[홍슐랭 가이드] 비밀번호 재설정 이메일 인증코드"
+        body_text = (
+            f"안녕하세요, {user['name']}님.\n\n"
+            f"비밀번호 재설정 인증코드: {code}\n"
+            f"(인증코드는 10분간 유효합니다.)\n\n"
+            f"본인이 요청하지 않으셨다면 이 메일을 무시해 주세요."
+        )
+        ok, mail_err = _send_recovery_email(user["email"], subject, body_text)
+        if not ok:
+            return jsonify({"success": False, "error": mail_err}), 500
+        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효)"})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/auth/reset-pw/confirm", methods=["POST"])
+def auth_reset_pw_confirm():
+    try:
+        data = request.json or {}
+        user_id = (data.get("userId") or "").strip()
+        email = (data.get("email") or "").strip()
+        code = (data.get("code") or "").strip()
+        new_pw = data.get("newPassword") or ""
+        if not user_id or not email or not code or not new_pw:
+            return jsonify({"success": False, "error": "모든 항목을 입력해 주세요."}), 400
+
+        ok, err = database.reset_password_by_email_code(user_id, email, code, new_pw)
+        if not ok:
+            return jsonify({"success": False, "error": err}), 400
+        return jsonify({"success": True, "message": "비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요."})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 

@@ -10,6 +10,7 @@ import hashlib
 import secrets
 import base64
 import re
+import time
 from datetime import datetime, timezone, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -477,6 +478,20 @@ def init_db():
             """, (adm_id, adm_name, adm_pw_hash, encrypt_pii(adm_email), encrypt_pii(adm_phone)))
         elif os.environ.get(env_key):
             cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(adm_pw), adm_id))
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS auth_email_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            purpose TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            email_norm TEXT NOT NULL,
+            code_hash TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+    """)
 
     cursor.execute("DELETE FROM user_season_scores WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
     cursor.execute("DELETE FROM daily_checkins WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')")
@@ -1642,6 +1657,171 @@ def set_new_password_after_reset(user_id, new_password):
     )
     if row["role"] == "admin":
         log_admin_action(conn, user_id, "CHANGE_PASSWORD", user_id, "임시 비밀번호 로그인 후 새 비밀번호 설정")
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def _norm_email(email):
+    return (email or "").strip().lower()
+
+
+def _norm_real_name(name):
+    return re.sub(r"\s+", "", (name or "").strip()).lower()
+
+
+def _hash_email_code(code):
+    return hashlib.sha256((PII_SECRET + ":email_code:" + str(code).strip()).encode("utf-8")).hexdigest()
+
+
+def find_users_for_id_recovery(real_name, email):
+    target_name = _norm_real_name(real_name)
+    target_email = _norm_email(email)
+    if not target_name or not target_email:
+        return []
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, name, email_enc, real_name_enc
+        FROM users
+        WHERE COALESCE(status, 'active') = 'active'
+          AND COALESCE(role, 'user') != 'admin'
+          AND id NOT IN ('strict', 'generous', 'normal')
+          AND email_enc IS NOT NULL AND email_enc != ''
+    """)
+    matches = []
+    for r in cursor.fetchall():
+        dec_email = decrypt_pii(r["email_enc"])
+        dec_name = decrypt_pii(r["real_name_enc"])
+        if _norm_email(dec_email) == target_email and _norm_real_name(dec_name) == target_name:
+            matches.append({"id": r["id"], "name": r["name"], "email": dec_email})
+    conn.close()
+    return matches
+
+
+def find_user_for_pw_recovery(user_id, email):
+    clean_uid = (user_id or "").strip()
+    target_email = _norm_email(email)
+    if not clean_uid or not target_email:
+        return None
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, email_enc, role, status FROM users WHERE id = ?", (clean_uid,))
+    r = cursor.fetchone()
+    conn.close()
+    if not r:
+        return None
+    if (r["status"] or "active") != "active" or r["role"] == "admin" or r["id"] in ("strict", "generous", "normal"):
+        return None
+    dec_email = decrypt_pii(r["email_enc"])
+    if _norm_email(dec_email) != target_email:
+        return None
+    return {"id": r["id"], "name": r["name"], "email": dec_email}
+
+
+def create_email_verification_code(purpose, user_id, email, ttl_seconds=600):
+    email_norm = _norm_email(email)
+    if not email_norm:
+        return None, "이메일을 입력해 주세요."
+    now = int(time.time())
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT created_at
+        FROM auth_email_codes
+        WHERE purpose = ? AND email_norm = ?
+        ORDER BY id DESC
+        LIMIT 1
+    """, (purpose, email_norm))
+    latest = cursor.fetchone()
+    if latest and now - int(latest["created_at"]) < 60:
+        conn.close()
+        return None, "인증코드는 1분에 1회만 요청할 수 있습니다. 잠시 후 다시 시도해 주세요."
+
+    cursor.execute(
+        "UPDATE auth_email_codes SET used = 1 WHERE purpose = ? AND email_norm = ? AND used = 0",
+        (purpose, email_norm)
+    )
+    code = f"{secrets.randbelow(1000000):06d}"
+    cursor.execute("""
+        INSERT INTO auth_email_codes (purpose, user_id, email_norm, code_hash, expires_at, attempts, used, created_at)
+        VALUES (?, ?, ?, ?, ?, 0, 0, ?)
+    """, (purpose, str(user_id), email_norm, _hash_email_code(code), now + int(ttl_seconds), now))
+    conn.commit()
+    conn.close()
+    return code, None
+
+
+def verify_email_code(purpose, email, code, user_id=None, consume=True):
+    email_norm = _norm_email(email)
+    clean_code = str(code or "").strip()
+    if not email_norm or not clean_code:
+        return False, "이메일과 인증코드를 모두 입력해 주세요."
+
+    conn = get_db()
+    cursor = conn.cursor()
+    if user_id is not None:
+        cursor.execute("""
+            SELECT * FROM auth_email_codes
+            WHERE purpose = ? AND email_norm = ? AND user_id = ? AND used = 0
+            ORDER BY id DESC
+            LIMIT 1
+        """, (purpose, email_norm, str(user_id).strip()))
+    else:
+        cursor.execute("""
+            SELECT * FROM auth_email_codes
+            WHERE purpose = ? AND email_norm = ? AND used = 0
+            ORDER BY id DESC
+            LIMIT 1
+        """, (purpose, email_norm))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False, "유효한 인증코드가 없습니다. 인증코드를 다시 요청해 주세요."
+
+    if int(time.time()) > int(row["expires_at"]):
+        cursor.execute("UPDATE auth_email_codes SET used = 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        conn.close()
+        return False, "인증코드가 만료되었습니다. 새 인증코드를 요청해 주세요."
+
+    if int(row["attempts"]) >= 5:
+        cursor.execute("UPDATE auth_email_codes SET used = 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        conn.close()
+        return False, "인증 시도 횟수를 초과했습니다. 새 인증코드를 요청해 주세요."
+
+    if not hmac.compare_digest(row["code_hash"], _hash_email_code(clean_code)):
+        cursor.execute("UPDATE auth_email_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        conn.close()
+        return False, "인증코드가 일치하지 않습니다."
+
+    if consume:
+        cursor.execute("UPDATE auth_email_codes SET used = 1 WHERE id = ?", (row["id"],))
+    conn.commit()
+    matched_uid = row["user_id"]
+    conn.close()
+    return True, matched_uid
+
+
+def reset_password_by_email_code(user_id, email, code, new_password):
+    clean_uid = (user_id or "").strip()
+    if not clean_uid:
+        return False, "아이디를 입력해 주세요."
+    if len(new_password or "") < 4:
+        return False, "새 비밀번호는 4자 이상 입력해 주세요."
+
+    ok, res = verify_email_code("reset_pw", email, code, user_id=clean_uid, consume=True)
+    if not ok:
+        return False, res
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+        (generate_password_hash(new_password), clean_uid)
+    )
     conn.commit()
     conn.close()
     return True, None

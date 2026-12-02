@@ -4017,16 +4017,23 @@
         </div>
 
         <div class="auth-error-msg" id="auth-error-box"></div>
+        <div id="auth-info-box" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; padding:10px 12px; border-radius:8px; font-size:12.5px; font-weight:700; margin-bottom:14px; line-height:1.45;"></div>
 
         <!-- Login Form -->
         <div id="auth-form-login">
           <div class="form-group">
             <label class="form-label">아이디</label>
-            <input type="text" id="login-user-id" class="form-control" placeholder="아이디를 입력하세요" onkeydown="if(event.key==='Enter') submitLogin()">
+            <input type="text" id="login-user-id" class="form-control" autocomplete="username" placeholder="아이디를 입력하세요" onkeydown="if(event.key==='Enter') submitLogin()">
           </div>
           <div class="form-group">
             <label class="form-label">비밀번호</label>
-            <input type="password" id="login-password" class="form-control" placeholder="비밀번호를 입력하세요" onkeydown="if(event.key==='Enter') submitLogin()">
+            <input type="password" id="login-password" class="form-control" autocomplete="current-password" placeholder="비밀번호를 입력하세요" onkeydown="if(event.key==='Enter') submitLogin()">
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:-4px 0 16px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:#475569; font-weight:700; cursor:pointer;">
+              <input type="checkbox" id="login-remember" checked style="width:15px; height:15px; accent-color:#0f172a; cursor:pointer;"> 자동 로그인 (30일 유지)
+            </label>
+            <a href="javascript:void(0)" onclick="switchAuthTab('recovery')" style="font-size:12.5px; color:#64748b; font-weight:700; text-decoration:underline;">아이디 · 비번 찾기</a>
           </div>
           <button class="btn-auth-primary" onclick="submitLogin()">
             로그인
@@ -4075,6 +4082,77 @@
           </button>
           <div class="auth-footer-note">
             이미 계정이 있으신가요? <a onclick="switchAuthTab('login')">로그인</a>
+          </div>
+        </div>
+
+        <!-- Account Recovery Form (Find ID / Reset Password by Email Code) -->
+        <div id="auth-form-recovery" style="display:none;">
+          <div style="display:flex; gap:6px; margin-bottom:16px;">
+            <button type="button" id="rec-tab-id" class="btn-admin-sm" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:800; background:#0f172a; color:#fff; border-color:#0f172a;" onclick="switchRecoveryMode('id')">아이디 찾기</button>
+            <button type="button" id="rec-tab-pw" class="btn-admin-sm" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:800;" onclick="switchRecoveryMode('pw')">비밀번호 재설정</button>
+          </div>
+
+          <!-- Find ID Panel -->
+          <div id="rec-panel-id">
+            <div class="form-group">
+              <label class="form-label">실명</label>
+              <input type="text" id="rec-id-realname" class="form-control" placeholder="회원가입 시 입력한 실명">
+            </div>
+            <div class="form-group">
+              <label class="form-label">가입 이메일</label>
+              <input type="email" id="rec-id-email" class="form-control" placeholder="예: gourmet@example.com" onkeydown="if(event.key==='Enter') requestFindIdCode()">
+            </div>
+            <button type="button" class="btn-auth-primary" onclick="requestFindIdCode()">
+              인증코드 발송
+            </button>
+
+            <div id="rec-id-verify-step" style="display:none; margin-top:16px; padding-top:14px; border-top:1px dashed #cbd5e1;">
+              <div class="form-group">
+                <label class="form-label">이메일 인증코드 (6자리)</label>
+                <input type="text" id="rec-id-code" class="form-control" inputmode="numeric" maxlength="6" placeholder="인증코드 6자리 입력" onkeydown="if(event.key==='Enter') verifyFindIdCode()">
+              </div>
+              <button type="button" class="btn-auth-primary amber" onclick="verifyFindIdCode()">
+                인증하고 아이디 확인
+              </button>
+            </div>
+            <div id="rec-id-result" style="display:none; margin-top:14px;"></div>
+          </div>
+
+          <!-- Reset Password Panel -->
+          <div id="rec-panel-pw" style="display:none;">
+            <div class="form-group">
+              <label class="form-label">아이디</label>
+              <input type="text" id="rec-pw-userid" class="form-control" placeholder="아이디를 입력하세요">
+            </div>
+            <div class="form-group">
+              <label class="form-label">가입 이메일</label>
+              <input type="email" id="rec-pw-email" class="form-control" placeholder="예: gourmet@example.com" onkeydown="if(event.key==='Enter') requestResetPwCode()">
+            </div>
+            <button type="button" class="btn-auth-primary" onclick="requestResetPwCode()">
+              인증코드 발송
+            </button>
+
+            <div id="rec-pw-verify-step" style="display:none; margin-top:16px; padding-top:14px; border-top:1px dashed #cbd5e1;">
+              <div class="form-group">
+                <label class="form-label">이메일 인증코드 (6자리)</label>
+                <input type="text" id="rec-pw-code" class="form-control" inputmode="numeric" maxlength="6" placeholder="인증코드 6자리 입력">
+              </div>
+              <div class="form-group">
+                <label class="form-label">새 비밀번호</label>
+                <input type="password" id="rec-pw-new" class="form-control" placeholder="4자 이상 입력">
+              </div>
+              <div class="form-group">
+                <label class="form-label">새 비밀번호 확인</label>
+                <input type="password" id="rec-pw-new-confirm" class="form-control" placeholder="새 비밀번호 다시 입력" onkeydown="if(event.key==='Enter') confirmResetPw()">
+              </div>
+              <button type="button" class="btn-auth-primary amber" onclick="confirmResetPw()">
+                비밀번호 변경 완료
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-footer-note">
+            <a onclick="switchAuthTab('login')">로그인으로 돌아가기</a>
           </div>
         </div>
       </div>
@@ -5403,11 +5481,19 @@
 
     function switchAuthTab(tab) {
       const isLogin = tab === 'login';
+      const isRegister = tab === 'register';
+      const isRecovery = tab === 'recovery';
       document.getElementById('auth-tab-login').classList.toggle('active', isLogin);
-      document.getElementById('auth-tab-register').classList.toggle('active', !isLogin);
+      document.getElementById('auth-tab-register').classList.toggle('active', isRegister);
       document.getElementById('auth-form-login').style.display = isLogin ? 'block' : 'none';
-      document.getElementById('auth-form-register').style.display = isLogin ? 'none' : 'block';
+      document.getElementById('auth-form-register').style.display = isRegister ? 'block' : 'none';
+      const recForm = document.getElementById('auth-form-recovery');
+      if (recForm) recForm.style.display = isRecovery ? 'block' : 'none';
+      if (isRecovery) {
+        switchRecoveryMode('id');
+      }
       hideAuthError();
+      hideAuthInfo();
       const authView = document.getElementById('view-auth');
       if (authView && authView.style.display === 'block') {
         history.replaceState({ page: 'auth', tab }, '', '#auth/' + encodeURIComponent(tab));
@@ -5415,9 +5501,12 @@
     }
 
     function showAuthError(msg) {
+      hideAuthInfo();
       const box = document.getElementById('auth-error-box');
-      box.innerText = msg;
-      box.style.display = 'block';
+      if (box) {
+        box.innerText = msg;
+        box.style.display = 'block';
+      }
     }
 
     function hideAuthError() {
@@ -5425,9 +5514,191 @@
       if (box) box.style.display = 'none';
     }
 
+    function showAuthInfo(msg) {
+      hideAuthError();
+      const box = document.getElementById('auth-info-box');
+      if (box) {
+        box.innerText = msg;
+        box.style.display = 'block';
+      }
+    }
+
+    function hideAuthInfo() {
+      const box = document.getElementById('auth-info-box');
+      if (box) box.style.display = 'none';
+    }
+
+    function switchRecoveryMode(mode) {
+      const isId = mode !== 'pw';
+      const idPanel = document.getElementById('rec-panel-id');
+      const pwPanel = document.getElementById('rec-panel-pw');
+      const idTab = document.getElementById('rec-tab-id');
+      const pwTab = document.getElementById('rec-tab-pw');
+      if (idPanel) idPanel.style.display = isId ? 'block' : 'none';
+      if (pwPanel) pwPanel.style.display = isId ? 'none' : 'block';
+      if (idTab) {
+        idTab.style.background = isId ? '#0f172a' : '#fff';
+        idTab.style.color = isId ? '#fff' : '#334155';
+        idTab.style.borderColor = isId ? '#0f172a' : '#cbd5e1';
+      }
+      if (pwTab) {
+        pwTab.style.background = !isId ? '#0f172a' : '#fff';
+        pwTab.style.color = !isId ? '#fff' : '#334155';
+        pwTab.style.borderColor = !isId ? '#0f172a' : '#cbd5e1';
+      }
+      hideAuthError();
+      hideAuthInfo();
+    }
+
+    async function requestFindIdCode() {
+      const realName = (document.getElementById('rec-id-realname')?.value || '').trim();
+      const email = (document.getElementById('rec-id-email')?.value || '').trim();
+      if (!realName || !email) {
+        showAuthError('실명과 가입 이메일을 모두 입력해 주세요.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/find-id/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ realName, email })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          showAuthError(data.error || '인증코드 발송에 실패했습니다.');
+          return;
+        }
+        const step = document.getElementById('rec-id-verify-step');
+        if (step) step.style.display = 'block';
+        const resBox = document.getElementById('rec-id-result');
+        if (resBox) resBox.style.display = 'none';
+        showAuthInfo(data.message || '인증코드를 발송했습니다.');
+      } catch (e) {
+        showAuthError('서버 통신 오류가 발생했습니다.');
+      }
+    }
+
+    async function verifyFindIdCode() {
+      const email = (document.getElementById('rec-id-email')?.value || '').trim();
+      const code = (document.getElementById('rec-id-code')?.value || '').trim();
+      if (!email || !code) {
+        showAuthError('가입 이메일과 6자리 인증코드를 모두 입력해 주세요.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/find-id/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, code })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          showAuthError(data.error || '인증에 실패했습니다.');
+          return;
+        }
+        const ids = Array.isArray(data.userIds) ? data.userIds : [];
+        const resBox = document.getElementById('rec-id-result');
+        if (resBox) {
+          resBox.innerHTML = `
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px;">
+              <div style="font-size:12.5px; font-weight:800; color:#0f172a; margin-bottom:8px;">확인된 아이디</div>
+              ${ids.map(uid => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0;">
+                  <strong style="font-size:15px; color:#0f172a;">${_escapeReviewHtml(uid)}</strong>
+                  <button type="button" class="btn-admin-sm" onclick="useFoundIdForLogin('${uid.replace(/'/g, "\\'")}')">이 아이디로 로그인하기</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          resBox.style.display = 'block';
+        }
+        showAuthInfo('이메일 인증이 완료되어 아이디를 확인했습니다.');
+      } catch (e) {
+        showAuthError('서버 통신 오류가 발생했습니다.');
+      }
+    }
+
+    function useFoundIdForLogin(uid) {
+      switchAuthTab('login');
+      const idInput = document.getElementById('login-user-id');
+      const pwInput = document.getElementById('login-password');
+      if (idInput) idInput.value = uid || '';
+      if (pwInput) pwInput.focus();
+    }
+
+    async function requestResetPwCode() {
+      const userId = (document.getElementById('rec-pw-userid')?.value || '').trim();
+      const email = (document.getElementById('rec-pw-email')?.value || '').trim();
+      if (!userId || !email) {
+        showAuthError('아이디와 가입 이메일을 모두 입력해 주세요.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/reset-pw/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, email })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          showAuthError(data.error || '인증코드 발송에 실패했습니다.');
+          return;
+        }
+        const step = document.getElementById('rec-pw-verify-step');
+        if (step) step.style.display = 'block';
+        showAuthInfo(data.message || '인증코드를 발송했습니다.');
+      } catch (e) {
+        showAuthError('서버 통신 오류가 발생했습니다.');
+      }
+    }
+
+    async function confirmResetPw() {
+      const userId = (document.getElementById('rec-pw-userid')?.value || '').trim();
+      const email = (document.getElementById('rec-pw-email')?.value || '').trim();
+      const code = (document.getElementById('rec-pw-code')?.value || '').trim();
+      const newPassword = document.getElementById('rec-pw-new')?.value || '';
+      const newConfirm = document.getElementById('rec-pw-new-confirm')?.value || '';
+      if (!userId || !email || !code || !newPassword) {
+        showAuthError('모든 항목을 입력해 주세요.');
+        return;
+      }
+      if (newPassword.length < 4) {
+        showAuthError('새 비밀번호는 4자 이상 입력해 주세요.');
+        return;
+      }
+      if (newPassword !== newConfirm) {
+        showAuthError('새 비밀번호 확인이 일치하지 않습니다.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/reset-pw/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, email, code, newPassword })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          showAuthError(data.error || '비밀번호 변경에 실패했습니다.');
+          return;
+        }
+        switchAuthTab('login');
+        const idInput = document.getElementById('login-user-id');
+        if (idInput) idInput.value = userId;
+        const pwInput = document.getElementById('login-password');
+        if (pwInput) {
+          pwInput.value = '';
+          pwInput.focus();
+        }
+        showAuthInfo(data.message || '비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.');
+      } catch (e) {
+        showAuthError('서버 통신 오류가 발생했습니다.');
+      }
+    }
+
     async function submitLogin() {
       const userId = document.getElementById('login-user-id').value.trim();
       const password = document.getElementById('login-password').value;
+      const remember = Boolean(document.getElementById('login-remember')?.checked);
       if (!userId || !password) {
         showAuthError('아이디와 비밀번호를 모두 입력해 주세요.');
         return;
@@ -5436,7 +5707,7 @@
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, password })
+          body: JSON.stringify({ userId, password, remember })
         });
         const data = await res.json();
         if (!data.success) {
