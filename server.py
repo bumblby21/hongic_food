@@ -7,8 +7,10 @@ import shutil
 import subprocess
 import smtplib
 import ssl
+import html as html_lib
 from datetime import timedelta
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from PIL import Image, ImageOps
 
 
@@ -464,7 +466,44 @@ def auth_delete_account():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
-def _send_recovery_email(to_email, subject, body_text):
+def _build_recovery_email_html(title, greeting, code, desc):
+    safe_title = html_lib.escape(str(title or ""))
+    safe_greeting = html_lib.escape(str(greeting or ""))
+    safe_code = html_lib.escape(str(code or ""))
+    safe_desc = html_lib.escape(str(desc or ""))
+    return f"""<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0; padding:24px 12px; background-color:#f8fafc; font-family:-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color:#0f172a;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:480px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px;">
+    <tr>
+      <td style="padding:22px 24px 14px; border-bottom:1px solid #f1f5f9;">
+        <div style="font-size:15px; font-weight:800; color:#0f172a;">홍슐랭 가이드</div>
+        <div style="font-size:18px; font-weight:900; color:#0f172a; margin-top:6px;">{safe_title}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:20px 24px 24px; font-size:14px; line-height:1.65; color:#334155;">
+        <p style="margin:0 0 10px;">{safe_greeting}</p>
+        <p style="margin:0 0 18px;">{safe_desc}</p>
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:16px; text-align:center; margin:0 0 18px;">
+          <div style="font-size:11.5px; color:#64748b; font-weight:700; margin-bottom:6px;">이메일 인증코드 (10분 유효)</div>
+          <div style="font-size:28px; font-weight:900; letter-spacing:6px; color:#0f172a;">{safe_code}</div>
+        </div>
+        <p style="margin:0; font-size:12px; color:#64748b;">본인이 요청하지 않으셨다면 이 메일을 무시하셔도 됩니다.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 24px; background:#f8fafc; border-top:1px solid #f1f5f9; font-size:11.5px; color:#94a3b8; border-radius:0 0 12px 12px;">
+        본 메일은 회원님의 요청에 의해 발송된 인증 안내 메일입니다.
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+
+def _send_recovery_email(to_email, subject, body_text, html_body=None):
     smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
     smtp_port_raw = (os.environ.get("SMTP_PORT") or "587").strip()
     try:
@@ -473,16 +512,31 @@ def _send_recovery_email(to_email, subject, body_text):
         smtp_port = 587
     smtp_user = (os.environ.get("SMTP_USER") or "").strip()
     smtp_pw = (os.environ.get("SMTP_PASSWORD") or "").strip()
-    smtp_from = (os.environ.get("SMTP_FROM") or "").strip() or (f"홍슐랭 가이드 <{smtp_user}>" if smtp_user else "")
+    raw_from = (os.environ.get("SMTP_FROM") or "").strip()
+    parsed_name, _ = parseaddr(raw_from) if raw_from else ("", "")
+    display_name = parsed_name.strip() or "홍슐랭 가이드"
 
     if not (smtp_host and smtp_user and smtp_pw):
         return False, "이메일 발송 서버(SMTP)가 아직 설정되지 않았습니다. 관리자에게 문의해 주세요."
 
+    domain = smtp_user.split("@", 1)[-1] if "@" in smtp_user else None
     msg = EmailMessage()
-    msg["From"] = smtp_from
+    msg["From"] = formataddr((display_name, smtp_user))
     msg["To"] = to_email
+    msg["Reply-To"] = smtp_user
     msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=domain)
+    msg["Auto-Submitted"] = "auto-generated"
     msg.set_content(body_text)
+    if html_body is None:
+        safe_text = html_lib.escape(str(body_text or "")).replace("\n", "<br>")
+        html_body = (
+            f'<!DOCTYPE html><html lang="ko"><body style="font-family:sans-serif;padding:20px;color:#0f172a;line-height:1.6;">'
+            f'<div style="max-width:480px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;padding:20px;">{safe_text}</div>'
+            f'</body></html>'
+        )
+    msg.add_alternative(html_body, subtype="html")
 
     try:
         ctx = ssl.create_default_context()
@@ -521,17 +575,23 @@ def auth_find_id_request():
         if err:
             return jsonify({"success": False, "error": err}), 429
 
-        subject = "[홍슐랭 가이드] 아이디 찾기 이메일 인증코드"
+        subject = "[홍슐랭 가이드] 아이디 찾기 이메일 인증코드 안내"
         body_text = (
             f"안녕하세요, 홍슐랭 가이드입니다.\n\n"
             f"아이디 찾기 인증코드: {code}\n"
             f"(인증코드는 10분간 유효합니다.)\n\n"
             f"본인이 요청하지 않으셨다면 이 메일을 무시해 주세요."
         )
-        ok, mail_err = _send_recovery_email(matches[0]["email"], subject, body_text)
+        html_body = _build_recovery_email_html(
+            "아이디 찾기 인증코드",
+            "안녕하세요, 홍슐랭 가이드입니다.",
+            code,
+            "아래 6자리 인증코드를 화면에 입력하시면 가입된 아이디를 확인하실 수 있습니다.",
+        )
+        ok, mail_err = _send_recovery_email(matches[0]["email"], subject, body_text, html_body=html_body)
         if not ok:
             return jsonify({"success": False, "error": mail_err}), 500
-        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효)"})
+        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효 · 메일이 안 보이면 스팸함도 확인해 주세요)"})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
@@ -571,17 +631,23 @@ def auth_reset_pw_request():
         if err:
             return jsonify({"success": False, "error": err}), 429
 
-        subject = "[홍슐랭 가이드] 비밀번호 재설정 이메일 인증코드"
+        subject = "[홍슐랭 가이드] 비밀번호 재설정 이메일 인증코드 안내"
         body_text = (
             f"안녕하세요, {user['name']}님.\n\n"
             f"비밀번호 재설정 인증코드: {code}\n"
             f"(인증코드는 10분간 유효합니다.)\n\n"
             f"본인이 요청하지 않으셨다면 이 메일을 무시해 주세요."
         )
-        ok, mail_err = _send_recovery_email(user["email"], subject, body_text)
+        html_body = _build_recovery_email_html(
+            "비밀번호 재설정 인증코드",
+            f"안녕하세요, {user['name']}님.",
+            code,
+            "아래 6자리 인증코드를 화면에 입력한 뒤 새 비밀번호를 설정해 주세요.",
+        )
+        ok, mail_err = _send_recovery_email(user["email"], subject, body_text, html_body=html_body)
         if not ok:
             return jsonify({"success": False, "error": mail_err}), 500
-        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효)"})
+        return jsonify({"success": True, "message": "가입된 이메일로 6자리 인증코드를 발송했습니다. (10분 유효 · 메일이 안 보이면 스팸함도 확인해 주세요)"})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
