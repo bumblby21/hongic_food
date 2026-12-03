@@ -49,6 +49,7 @@ HONG_TIERS = [
 DAILY_CHECKIN_HONG = 1
 REVIEW_REWARD_HONG = 5
 SAME_RESTAURANT_COOLDOWN_DAYS = 7
+NICKNAME_CHANGE_COOLDOWN_DAYS = 30
 
 
 class ReviewCooldownError(Exception):
@@ -289,6 +290,8 @@ def init_db():
         cursor.execute("ALTER TABLE users ADD COLUMN last_ip_hash TEXT")
     if "must_change_password" not in existing_cols:
         cursor.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+    if "nickname_changed_at" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN nickname_changed_at TEXT")
 
     # 2. Restaurants Table
     cursor.execute("""
@@ -1540,6 +1543,91 @@ def change_user_password(user_id, current_password, new_password):
     return True, None
 
 
+def _get_nickname_change_status(nickname_changed_at):
+    if not nickname_changed_at:
+        return {
+            "canChangeNickname": True,
+            "nicknameChangedAt": None,
+            "nextNicknameChangeDate": None,
+            "nicknameCooldownDaysLeft": 0,
+        }
+    try:
+        last_dt = datetime.strptime(str(nickname_changed_at).strip()[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=KST)
+        next_dt = last_dt + timedelta(days=NICKNAME_CHANGE_COOLDOWN_DAYS)
+        now_dt = _now_kst()
+        if now_dt >= next_dt:
+            return {
+                "canChangeNickname": True,
+                "nicknameChangedAt": str(nickname_changed_at),
+                "nextNicknameChangeDate": None,
+                "nicknameCooldownDaysLeft": 0,
+            }
+        remaining_seconds = max(0, int((next_dt - now_dt).total_seconds()))
+        days_left = max(1, (remaining_seconds + 86399) // 86400)
+        return {
+            "canChangeNickname": False,
+            "nicknameChangedAt": str(nickname_changed_at),
+            "nextNicknameChangeDate": next_dt.strftime("%Y-%m-%d"),
+            "nicknameCooldownDaysLeft": days_left,
+        }
+    except Exception:
+        return {
+            "canChangeNickname": True,
+            "nicknameChangedAt": None,
+            "nextNicknameChangeDate": None,
+            "nicknameCooldownDaysLeft": 0,
+        }
+
+
+def change_user_nickname(user_id, new_name):
+    if user_id in ("strict", "generous", "normal"):
+        return False, None, "데모 계정은 닉네임을 변경할 수 없습니다."
+
+    cleaned = re.sub(r"\s+", " ", (new_name or "")).strip()
+    if not cleaned:
+        return False, None, "새 닉네임을 입력해 주세요."
+    if len(cleaned) > 20:
+        return False, None, "닉네임은 20자 이내로 입력해 주세요."
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, status, role, nickname_changed_at FROM users WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False, None, "사용자를 찾을 수 없습니다."
+    if (row["status"] or "active") != "active":
+        conn.close()
+        return False, None, "정지된 계정은 닉네임을 변경할 수 없습니다."
+    if cleaned == (row["name"] or "").strip():
+        conn.close()
+        return False, None, "현재 닉네임과 동일합니다."
+
+    status_info = _get_nickname_change_status(row["nickname_changed_at"] if "nickname_changed_at" in row.keys() else None)
+    if not status_info["canChangeNickname"]:
+        conn.close()
+        return (
+            False,
+            None,
+            f"닉네임은 {NICKNAME_CHANGE_COOLDOWN_DAYS}일에 1회만 변경할 수 있습니다. (다음 변경 가능일: {status_info['nextNicknameChangeDate']}, {status_info['nicknameCooldownDaysLeft']}일 남음)",
+        )
+
+    now_str = _now_kst().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        "UPDATE users SET name = ?, nickname_changed_at = ? WHERE id = ?",
+        (cleaned, now_str, user_id),
+    )
+    cursor.execute(
+        "UPDATE reviews SET user_name = ? WHERE user_id = ?",
+        (cleaned, user_id),
+    )
+    if row["role"] == "admin":
+        log_admin_action(conn, user_id, "CHANGE_NICKNAME", user_id, f"{row['name']} -> {cleaned}")
+    conn.commit()
+    conn.close()
+    return True, {"name": cleaned, **_get_nickname_change_status(now_str)}, None
+
+
 def authenticate_user(user_id, password, ip_addr=""):
     conn = get_db()
     cursor = conn.cursor()
@@ -2195,6 +2283,9 @@ def get_user_mypage(user_id):
     conn.commit()
     conn.close()
 
+    nickname_changed_at = u_row["nickname_changed_at"] if "nickname_changed_at" in u_row.keys() else None
+    nickname_status = _get_nickname_change_status(nickname_changed_at)
+
     return {
         "user": {
             "id": u_row["id"],
@@ -2202,6 +2293,7 @@ def get_user_mypage(user_id):
             "standardScore": u_row["standard_score"] if "standard_score" in u_row.keys() and u_row["standard_score"] is not None else 3.0,
             "isDemo": u_row["id"] in ("strict", "generous", "normal"),
             "isAdmin": is_admin,
+            **nickname_status,
         },
         "stats": {
             "actualReviewCount": actual_count,

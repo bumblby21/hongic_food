@@ -5866,12 +5866,89 @@
       if (typeof submitLogout === 'function') await submitLogout();
     }
 
+    function toggleChangeNicknameBox() {
+      const box = document.getElementById('change-nickname-box');
+      if (!box) return;
+      const willOpen = box.style.display === 'none';
+      if (willOpen) {
+        const delBox = document.getElementById('delete-account-box');
+        if (delBox) delBox.style.display = 'none';
+      }
+      box.style.display = willOpen ? 'block' : 'none';
+      const input = document.getElementById('change-nickname-input');
+      if (input && willOpen) {
+        input.value = (loggedInUser && loggedInUser.name) ? loggedInUser.name : input.value;
+        input.focus();
+        input.select();
+      }
+    }
+
+    async function submitChangeNickname() {
+      if (!loggedInUser) return;
+      const input = document.getElementById('change-nickname-input');
+      const rawName = input ? input.value : '';
+      const newName = rawName.replace(/\s+/g, ' ').trim();
+      if (!newName) {
+        alert('새 닉네임을 입력해 주세요.');
+        if (input) input.focus();
+        return;
+      }
+      if (newName.length > 20) {
+        alert('닉네임은 20자 이내로 입력해 주세요.');
+        if (input) input.focus();
+        return;
+      }
+      if (newName === String(loggedInUser.name || '').trim()) {
+        alert('현재 닉네임과 동일합니다.');
+        if (input) input.focus();
+        return;
+      }
+      if (!confirm(`닉네임을 "${newName}"(으)로 변경하시겠습니까?\n변경 후 30일간 다시 변경할 수 없습니다.`)) {
+        return;
+      }
+      const btn = document.getElementById('change-nickname-submit-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '변경 중...';
+      }
+      try {
+        const res = await fetch('/api/auth/change-nickname', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: newName })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          alert(data.error || '닉네임 변경에 실패했습니다.');
+          return;
+        }
+        loggedInUser.name = data.name;
+        renderAuthHeader();
+        await loadDataFromAPI();
+        await renderMyPage();
+        renderList();
+        alert(data.message || '닉네임이 변경되었습니다.');
+      } catch (e) {
+        alert('닉네임 변경 요청 중 오류가 발생했습니다.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '변경 저장';
+        }
+      }
+    }
+
     function toggleDeleteAccountBox() {
       const box = document.getElementById('delete-account-box');
       if (!box) return;
-      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+      const willOpen = box.style.display === 'none';
+      if (willOpen) {
+        const nickBox = document.getElementById('change-nickname-box');
+        if (nickBox) nickBox.style.display = 'none';
+      }
+      box.style.display = willOpen ? 'block' : 'none';
       const pwInput = document.getElementById('delete-account-pw');
-      if (pwInput && box.style.display === 'block') {
+      if (pwInput && willOpen) {
         pwInput.value = '';
         pwInput.focus();
       }
@@ -7797,18 +7874,52 @@
               </div>
             `).join('');
 
+        const safeUserNameAttr = String(user.name || '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        const safeUserNameHtml = _escapeReviewHtml(user.name || '');
+
         container.innerHTML = `
           <div class="mypage-header-card">
             <div class="mypage-profile-top">
               <div>
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                  <h2 style="font-size:24px; font-weight:900; color:#0f172a;">${user.name}</h2>
+                  <h2 style="font-size:24px; font-weight:900; color:#0f172a;">${safeUserNameHtml}</h2>
                   <span style="font-size:12.5px; color:#64748b; background:#f1f5f9; padding:3px 10px; border-radius:12px; font-weight:700;">@${user.id}</span>
                   ${user.isDemo ? `<span style="font-size:11.5px; color:#b45309; background:#fef3c7; padding:3px 8px; border-radius:4px; font-weight:700;">데모 체험 계정</span>` : ''}
                 </div>
               </div>
-              ${!loggedInUser ? `<button class="btn-header-auth" onclick="openAuthModal('register')"><i class="fa-solid fa-user-plus"></i> 내 실제 계정 만들기</button>` : (loggedInUser.role !== 'admin' ? `<button class="btn-header-auth" style="color:#dc2626; border-color:#fecaca; background:#fef2f2;" onclick="toggleDeleteAccountBox()"><i class="fa-solid fa-user-xmark"></i> 회원탈퇴</button>` : '')}
+              ${!loggedInUser
+                ? `<button class="btn-header-auth" onclick="openAuthModal('register')"><i class="fa-solid fa-user-plus"></i> 내 실제 계정 만들기</button>`
+                : `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    ${!user.isDemo ? `<button type="button" class="btn-header-auth" onclick="toggleChangeNicknameBox()"><i class="fa-solid fa-pen"></i> 닉네임 변경</button>` : ''}
+                    ${loggedInUser.role !== 'admin' ? `<button type="button" class="btn-header-auth" style="color:#dc2626; border-color:#fecaca; background:#fef2f2;" onclick="toggleDeleteAccountBox()"><i class="fa-solid fa-user-xmark"></i> 회원탈퇴</button>` : ''}
+                  </div>`}
             </div>
+            ${loggedInUser && !user.isDemo ? `
+              <div id="change-nickname-box" style="display:none; margin-top:14px; padding:14px 16px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:10px;">
+                <div style="font-size:13px; font-weight:800; color:#0f172a; margin-bottom:6px;">
+                  <i class="fa-solid fa-pen"></i> 닉네임 변경
+                </div>
+                <div style="font-size:12px; color:#475569; margin-bottom:10px; line-height:1.5;">
+                  닉네임은 <b>30일에 1회</b>만 변경할 수 있으며, 기존에 작성한 리뷰의 작성자 이름도 함께 변경됩니다.
+                </div>
+                ${user.canChangeNickname === false ? `
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:12.5px; color:#92400e; font-weight:700;">
+                    <span>최근 닉네임을 변경하여 아직 다시 변경할 수 없습니다. 다음 변경 가능일: ${user.nextNicknameChangeDate} (${user.nicknameCooldownDaysLeft}일 남음)</span>
+                    <button type="button" onclick="toggleChangeNicknameBox()" style="padding:6px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#475569; font-size:12px; font-weight:600; cursor:pointer;">닫기</button>
+                  </div>
+                ` : `
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="change-nickname-input" maxlength="20" value="${safeUserNameAttr}" placeholder="새 닉네임 (최대 20자)" style="flex:1; min-width:180px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff;" onkeydown="if(event.key==='Enter') submitChangeNickname()">
+                    <button type="button" id="change-nickname-submit-btn" onclick="submitChangeNickname()" style="padding:8px 14px; border:none; border-radius:8px; background:#0f172a; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">변경 저장</button>
+                    <button type="button" onclick="toggleChangeNicknameBox()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#475569; font-size:12.5px; font-weight:600; cursor:pointer;">취소</button>
+                  </div>
+                `}
+              </div>
+            ` : ''}
             ${loggedInUser && loggedInUser.role !== 'admin' ? `
               <div id="delete-account-box" style="display:none; margin-top:14px; padding:14px 16px; border:1px solid #fecaca; background:#fef2f2; border-radius:10px;">
                 <div style="font-size:13px; font-weight:800; color:#991b1b; margin-bottom:6px;">

@@ -446,6 +446,28 @@ def auth_change_password():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/auth/change-nickname", methods=["POST"])
+def auth_change_nickname():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "로그인이 필요합니다."}), 401
+    try:
+        data = request.json or {}
+        new_name = data.get("name") or ""
+        ok, result, err = database.change_user_nickname(user_id, new_name)
+        if not ok:
+            status_code = 403 if "정지" in (err or "") else 400
+            return jsonify({"success": False, "error": err}), status_code
+        return jsonify({
+            "success": True,
+            "name": result["name"],
+            "nicknameStatus": result,
+            "message": "닉네임이 변경되었습니다."
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route("/api/auth/delete-account", methods=["POST"])
 def auth_delete_account():
     user_id = session.get("user_id")
